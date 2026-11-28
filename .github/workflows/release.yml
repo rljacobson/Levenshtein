@@ -17,8 +17,9 @@ on:
 permissions:
   contents: read
 
+# The token is given only to the steps that call the GitHub API, not to the configure, build and
+# MySQL steps, which run third-party code (GoogleTest's CMake files, MySQL).
 env:
-  GH_TOKEN: ${{ github.token }}
   TAG: ${{ github.ref_name }}
 
 jobs:
@@ -32,6 +33,8 @@ jobs:
     steps:
       - name: Create the draft release
         id: create
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           cat > notes.md <<EOF
           Prebuilt \`libdamlev\` for MySQL.
@@ -191,7 +194,10 @@ jobs:
           SELECT edit_dist_t('abc', 'acb');
           SELECT bounded_edit_dist('kitten', 'sitting', 5);
           SELECT bounded_edit_dist_t('abc', 'bac', 2);
+          SELECT min_edit_dist('kitten', 'sitting', 5);
+          SELECT min_edit_dist_t('abc', 'acb', 2);
           SELECT similarity_t('kitten', 'kitten', 0.5e0);
+          SELECT min_similarity_t('abcd', 'abce', 0.5e0);
           EOF
           status=0
           "${MYSQL_BIN}mysql" "${client[@]}" -N -B < check.sql > result.txt || status=$?
@@ -200,7 +206,7 @@ jobs:
           tr -d '\r' < result.txt | tr '\n' ' ' > result-line.txt
           echo "result: $(cat result-line.txt)"
           if [ "$status" -ne 0 ]; then echo "loading the library failed"; exit 1; fi
-          if [ "$(cat result-line.txt)" != "3 1 3 1 1 " ]; then echo "unexpected results, wanted: 3 1 3 1 1"; exit 1; fi
+          if [ "$(cat result-line.txt)" != "3 1 3 1 3 1 1 0.75 " ]; then echo "unexpected results, wanted: 3 1 3 1 3 1 1 0.75"; exit 1; fi
 
       - name: Package
         run: |
@@ -228,6 +234,8 @@ jobs:
           echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
 
       - name: Attach to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           # curl, not gh, because the Linux container does not have gh.
           for file in "$ARCHIVE" "$ARCHIVE.sha256"; do
@@ -246,4 +254,6 @@ jobs:
       contents: write
     steps:
       - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

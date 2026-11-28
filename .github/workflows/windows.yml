@@ -46,3 +46,11 @@ jobs:
 
       - name: Run the tests
         run: ctest --test-dir build -C Release -R '_tests$' --output-on-failure --no-tests=error
+
+      # The GoogleTest suite in tests/comparetests.cpp. It is run directly, not through ctest, because
+      # its test discovery also registers a line of the metrics table it prints as a test.
+      - name: Build the GoogleTest suite
+        run: cmake --build build --config Release --target unittest --parallel
+
+      - name: Run the GoogleTest suite
+        run: build/tests/Release/unittest.exe
