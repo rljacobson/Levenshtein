@@ -1,5 +1,9 @@
 # Blazingly Fast Damerau–Levenshtein Edit Distance UDF for MySQL
 
+[![Linux](https://github.com/rljacobson/Levenshtein/actions/workflows/linux.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/linux.yml)
+[![Windows](https://github.com/rljacobson/Levenshtein/actions/workflows/windows.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/windows.yml)
+[![macOS](https://github.com/rljacobson/Levenshtein/actions/workflows/macos.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/macos.yml)
+
 An extremely fast and efficient implementation of Levenshtein edit distance and Damerau–Levenshtein edit distance for
 MySQL / MariaDB. This UDF is implemented in C++.
 
@@ -21,6 +25,23 @@ The most interesting feature of this library is a variant optimized for finding 
 | `min_edit_dist` performs much faster searching for closest match. | `min_edit_dist`'s benefit increases when cutoff grows larger than  number of edits. |
 
 
+
+## Getting the Library
+
+**Download a prebuilt binary.** Each release on the [Releases page](https://github.com/rljacobson/Levenshtein/releases) has a file for:
+
+| Platform | File |
+| :------- | :--- |
+| Linux, x86-64 | `libdamlev-VERSION-linux-x64.tar.gz` |
+| Linux, ARM64 | `libdamlev-VERSION-linux-arm64.tar.gz` |
+| macOS, Apple Silicon and Intel | `libdamlev-VERSION-macos-universal.tar.gz` |
+| Windows, x86-64 | `libdamlev-VERSION-windows-x64.zip` |
+
+Every file is built by the [Release workflow](.github/workflows/release.yml), which also loads the library into MySQL and calls the functions before the release is published.
+
+**Or build it yourself.** See [Building from source](doc/Building.md#building-from-source). There are also instructions for [Docker](doc/Building.md#building-from-docker) and for [Windows](doc/Building.md#building-on-windows).
+
+Either way, copy the library to your MySQL plugin directory and [register the functions](doc/Building.md#register-the-plugin-with-mysql).
 
 ## Catalog of Functions
 
@@ -69,6 +90,18 @@ request!
 | [Contributing](doc/Contributing.md)                          | Some notes for anyone wishing to contribute to this library  |
 | [Notes](doc/Notes.md)                                        | Developer notes - a dumping ground for To-Do's and bits of information that doesn't belong anywhere else |
 | [License](License.txt)                                       | The MIT license                                              |
+
+## Tested Platforms
+
+The library is built and its tests are run on every pull request and on every change to `master`, on these systems:
+
+| System | Versions | Compiler |
+| :----- | :------- | :------- |
+| Linux | Ubuntu 22.04 and 24.04, each on x86-64 and ARM64 | GCC 11 and 13 |
+| Windows | Windows Server 2022 and 2025 | Visual Studio 2022 and 2026 |
+| macOS | macOS 15 and 26, on Apple Silicon | Apple Clang |
+
+The badges at the top of this page show the current result for each system.
 
 ## Invitation For Peer Review
 
