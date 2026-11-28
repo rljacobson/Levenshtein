@@ -57,6 +57,14 @@ inline constexpr long long similarity_to_max_edits(double similarity, int length
     return static_cast<int>((1.0 - similarity) * static_cast<double>(length));
 }
 
+/// The early exits in `prealgorithm.h` know the answer as a number of edits. This converts it to
+/// a similarity in the interval [0.0, 1.0]. Two empty strings are identical.
+inline double early_exit_similarity(long long edits, long long length) {
+    if (length <= 0) return 1.0;
+    return std::max(0.0, 1.0 - static_cast<double>(edits)/static_cast<double>(length));
+}
+#define PREALGORITHM_RESULT(edits, length) early_exit_similarity(edits, length)
+
 [[maybe_unused]]
 int similarity_t_init(UDF_INIT *initid, UDF_ARGS *args, char *message) {
     // We require 3 arguments:

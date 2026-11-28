@@ -5,7 +5,15 @@ The pre-algorithm code is the same for all algorithm variants. It handles
 
 In my benchmarks, trimming any common prefix/suffix makes no statistically significant difference.
 
+The early exits below know the answer as a number of edits. An algorithm that returns something
+else, such as a similarity, defines `PREALGORITHM_RESULT(edits, length)` before including this
+file to convert the number of edits for strings of the given (longest) length to its return type.
+
 */
+
+#ifndef PREALGORITHM_RESULT
+#define PREALGORITHM_RESULT(edits, length) (edits)
+#endif
 
 #ifdef CAPTURE_METRICS
     metrics.call_count++;
@@ -19,7 +27,10 @@ In my benchmarks, trimming any common prefix/suffix makes no statistically signi
         metrics.total_time += call_timer.elapsed();
         metrics.exit_length_difference++;
 #endif
-        return static_cast<long long>(std::max(args->lengths[0], args->lengths[1]));
+        return PREALGORITHM_RESULT(
+                static_cast<long long>(std::max(args->lengths[0], args->lengths[1])),
+                static_cast<long long>(std::max(args->lengths[0], args->lengths[1]))
+        );
     }
 
     // Let's make some string views so we can use the STL.
@@ -71,7 +82,7 @@ In my benchmarks, trimming any common prefix/suffix makes no statistically signi
         metrics.exit_length_difference++;
         metrics.total_time += call_timer.elapsed();
 #endif
-        return m;
+        return PREALGORITHM_RESULT(m, m);
     }
 
 #ifndef SUPPRESS_MAX_CHECK
@@ -81,7 +92,7 @@ In my benchmarks, trimming any common prefix/suffix makes no statistically signi
         metrics.exit_length_difference++;
         metrics.total_time += call_timer.elapsed();
 #endif
-        return max + 1; // Return max+1 by convention.
+        return PREALGORITHM_RESULT(max + 1, m); // Return max+1 by convention.
     }
 #endif
     // Re-initialize buffer before calculation
