@@ -1,0 +1,213 @@
+# Builds the library for Linux, macOS and Windows, loads each build into MySQL
+# to check that it works, and attaches the files to a GitHub Release.
+#
+# To publish a release, push a tag that starts with "v":
+#
+#     git tag v2.0.0
+#     git push origin v2.0.0
+#
+# The release is created as a draft and is only published if every platform
+# builds and passes its check. No third-party actions are used.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  draft:
+    name: Create the draft release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Create the draft release
+        run: |
+          cat > notes.md <<EOF
+          Prebuilt \`libdamlev\` for MySQL.
+
+          | File | Platform |
+          |---|---|
+          | \`libdamlev-$TAG-linux-x64.tar.gz\` | Linux, x86-64 |
+          | \`libdamlev-$TAG-linux-arm64.tar.gz\` | Linux, ARM64 |
+          | \`libdamlev-$TAG-macos-universal.tar.gz\` | macOS, Apple Silicon and Intel |
+          | \`libdamlev-$TAG-windows-x64.zip\` | Windows, x86-64 |
+
+          Unpack the file for your platform, copy the library in it to your MySQL plugin directory, and register the functions as described in [Building.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/doc/Building.md#register-the-plugin-with-mysql).
+
+          Each archive has a \`BUILD-INFO.txt\` that says which compiler built it and which MySQL version it was built against and loaded into as a check. Each file has a \`.sha256\` checksum next to it.
+          EOF
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$TAG" --notes-file notes.md
+
+  build:
+    name: ${{ matrix.name }}
+    needs: draft
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest Ubuntu runner, so that the library loads on older systems.
+          - { name: linux-x64,       os: ubuntu-22.04,     lib: libdamlev.so }
+          - { name: linux-arm64,     os: ubuntu-22.04-arm, lib: libdamlev.so }
+          - { name: macos-universal, os: macos-latest,     lib: libdamlev.dylib }
+          - { name: windows-x64,     os: windows-latest,   lib: libdamlev.dll }
+    defaults:
+      run:
+        shell: bash
+    env:
+      LIB: ${{ matrix.lib }}
+      PKG: libdamlev-${{ github.ref_name }}-${{ matrix.name }}
+    steps:
+      - name: Get the source
+        run: |
+          git clone --quiet --depth 1 --branch "$TAG" "https://github.com/$GITHUB_REPOSITORY" src
+          git -C src log -1 --oneline
+          # A path that both the shell and native Windows programs understand.
+          echo "W=$(pwd -W 2>/dev/null || pwd)" >> "$GITHUB_ENV"
+
+      - name: Install MySQL (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake g++ make git libmysqlclient-dev mysql-server
+          # The check below runs its own server from this directory, which the
+          # AppArmor profile for mysqld would not allow.
+          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mysqld 2>/dev/null || true
+          echo "MYSQL_BIN=" >> "$GITHUB_ENV"
+
+      - name: Install MySQL (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install mysql
+          echo "MYSQL_BIN=$(brew --prefix mysql)/bin/" >> "$GITHUB_ENV"
+
+      - name: Find MySQL (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          home="$(ls -d "/c/Program Files/MySQL/MySQL Server "* | sort | tail -n 1)"
+          echo "MYSQL_BIN=$home/bin/" >> "$GITHUB_ENV"
+
+      - name: Configure
+        run: |
+          case "$RUNNER_OS" in
+            Linux)
+              # Link the C++ runtime into the library so that it does not depend on the system's version,
+              # and strip the symbols that linking it in brings along.
+              extra=(-DCMAKE_BUILD_TYPE=Release "-DCMAKE_SHARED_LINKER_FLAGS=-static-libstdc++ -static-libgcc -s") ;;
+            macOS)
+              export PATH="$MYSQL_BIN:$PATH"
+              extra=(-DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0) ;;
+            Windows)
+              # Link the C++ runtime into the DLL so that it does not need the Visual C++ redistributable.
+              extra=(-DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded) ;;
+          esac
+          # GoogleTest 1.12.1 declares a minimum CMake version that CMake 4 no longer accepts by default.
+          cmake -S src -B build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 "-DMYSQL_PLUGIN_DIR=$W/plugin" "${extra[@]}"
+
+      - name: Build
+        run: |
+          cmake --build build --config Release --target damlev --parallel
+          cmake --install build --config Release
+          ls -l plugin
+          test -f "plugin/$LIB"
+
+      - name: Check what the library depends on
+        run: |
+          case "$RUNNER_OS" in
+            Linux)
+              ldd "plugin/$LIB"
+              if ldd "plugin/$LIB" | grep -q "libstdc++"; then echo "libstdc++ is not linked in"; exit 1; fi ;;
+            macOS)
+              lipo -archs "plugin/$LIB"
+              otool -L "plugin/$LIB"
+              test "$(lipo -archs "plugin/$LIB" | tr ' ' '\n' | sort | tr '\n' ' ')" = "arm64 x86_64 " ;;
+            Windows)
+              if grep -a -i -q "vcruntime140" "plugin/$LIB"; then echo "the Visual C++ runtime is not linked in"; exit 1; fi
+              echo "no dependency on the Visual C++ runtime DLLs" ;;
+          esac
+
+      - name: Load the library into MySQL
+        run: |
+          "${MYSQL_BIN}mysqld" --version
+          "${MYSQL_BIN}mysqld" --no-defaults --initialize-insecure "--datadir=$W/data"
+          "${MYSQL_BIN}mysqld" --no-defaults "--datadir=$W/data" "--plugin-dir=$W/plugin" \
+              --port=3307 --bind-address=127.0.0.1 "--socket=$W/mysql.sock" --mysqlx=OFF --secure-file-priv= \
+              > mysqld.log 2>&1 &
+          client=(--no-defaults -uroot --protocol=tcp --host=127.0.0.1 --port=3307)
+          up=no
+          for i in $(seq 60); do
+            if "${MYSQL_BIN}mysqladmin" "${client[@]}" ping > /dev/null 2>&1; then up=yes; break; fi
+            sleep 1
+          done
+          if [ "$up" != yes ]; then tail -n 40 mysqld.log; echo "mysqld did not start"; exit 1; fi
+
+          cat > check.sql <<EOF
+          CREATE FUNCTION edit_dist RETURNS INTEGER SONAME '$LIB';
+          CREATE FUNCTION edit_dist_t RETURNS INTEGER SONAME '$LIB';
+          CREATE FUNCTION bounded_edit_dist RETURNS INTEGER SONAME '$LIB';
+          CREATE FUNCTION bounded_edit_dist_t RETURNS INTEGER SONAME '$LIB';
+          CREATE FUNCTION min_edit_dist RETURNS INTEGER SONAME '$LIB';
+          CREATE FUNCTION min_edit_dist_t RETURNS INTEGER SONAME '$LIB';
+          CREATE FUNCTION similarity_t RETURNS REAL SONAME '$LIB';
+          CREATE FUNCTION min_similarity_t RETURNS REAL SONAME '$LIB';
+          SELECT edit_dist('kitten', 'sitting');
+          SELECT edit_dist_t('abc', 'acb');
+          SELECT bounded_edit_dist('kitten', 'sitting', 5);
+          SELECT bounded_edit_dist_t('abc', 'bac', 2);
+          SELECT similarity_t('kitten', 'kitten', 0.5e0);
+          EOF
+          status=0
+          "${MYSQL_BIN}mysql" "${client[@]}" -N -B < check.sql > result.txt || status=$?
+          "${MYSQL_BIN}mysqladmin" "${client[@]}" shutdown || true
+          wait || true
+          tr -d '\r' < result.txt | tr '\n' ' ' > result-line.txt
+          echo "result: $(cat result-line.txt)"
+          if [ "$status" -ne 0 ]; then echo "loading the library failed"; exit 1; fi
+          if [ "$(cat result-line.txt)" != "3 1 3 1 1 " ]; then echo "unexpected results, wanted: 3 1 3 1 1"; exit 1; fi
+
+      - name: Package
+        run: |
+          mkdir "$PKG"
+          cp "plugin/$LIB" src/License.txt "$PKG/"
+          {
+            echo "libdamlev $TAG, $PKG"
+            echo "commit:   $(git -C src rev-parse HEAD)"
+            echo "runner:   ${{ matrix.os }}"
+            echo "compiler: $(sed -n 's/^set(CMAKE_CXX_COMPILER_ID "\(.*\)")/\1/p; s/^set(CMAKE_CXX_COMPILER_VERSION "\(.*\)")/\1/p' build/CMakeFiles/*/CMakeCXXCompiler.cmake | tr '\n' ' ')"
+            echo "MySQL:    $("${MYSQL_BIN}mysqld" --version | tr -d '\r')"
+            echo "Built against the headers of that MySQL version and loaded into it as a check."
+          } > "$PKG/BUILD-INFO.txt"
+          cat "$PKG/BUILD-INFO.txt"
+          if [ "$RUNNER_OS" = Windows ]; then
+            archive="$PKG.zip"
+            7z a -bso0 "$archive" "$PKG"
+          else
+            archive="$PKG.tar.gz"
+            tar -czf "$archive" "$PKG"
+          fi
+          if command -v sha256sum > /dev/null; then sha256sum "$archive" > "$archive.sha256"; else shasum -a 256 "$archive" > "$archive.sha256"; fi
+          cat "$archive.sha256"
+          echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
+
+      - name: Attach to the draft release
+        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "$ARCHIVE" "$ARCHIVE.sha256"
+
+  publish:
+    name: Publish the release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the release
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

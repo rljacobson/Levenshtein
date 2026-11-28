@@ -14,7 +14,7 @@ If you have downloaded a binary, skip to the installation section.
 
 ### Acquiring prebuilt binaries
 
-This is probably the easiest and fastest way to get going. Get pre-built binaries on [the Releases page](https://github.com/rljacobson/Levenshtein/releases). There are pre-built binaries for Linux, macOS, and Windows. Download the file and put it in your MySQL `plugins` directory. Then procede to the [Installing](#installing) section.
+This is probably the easiest and fastest way to get going. Get pre-built binaries on [the Releases page](https://github.com/rljacobson/Levenshtein/releases). There are pre-built binaries for Linux, macOS, and Windows. Download the archive for your platform, unpack it, and put the library file in it (`libdamlev.so`, `libdamlev.dylib` or `libdamlev.dll`) in your MySQL `plugins` directory. Then procede to the [Installing](#installing) section.
 
 ### Configuration
 
