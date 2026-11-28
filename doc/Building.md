@@ -7,14 +7,14 @@ If you have downloaded a binary, skip to the installation section.
 
 * MySQL version 8.0 or greater. Or not. I'm not sure. That's just what I used.
 * The headers for your version of MySQL.
-* CMake. Who knows what minimum version is required, but it _should_ work on even very old versions. I used version 3.13.
-* A C++ compiler released in the last decade. This code uses `constexpr`, which is a feature of C++11.
+* CMake 3.14 or newer.
+* A C++ compiler that supports C++17.
 
 ## Preparation for Use
 
 ### Acquiring prebuilt binaries
 
-This is probably the easiest and fastest way to get going. Get pre-built binaries on [the Releases page](https://github.com/rljacobson/Levenshtein/releases). There are pre-built binaries for Linux, macOS, and Windows. Download the archive for your platform, unpack it, and put the library file in it (`libdamlev.so`, `libdamlev.dylib` or `libdamlev.dll`) in your MySQL `plugins` directory. Then procede to the [Installing](#installing) section.
+This is probably the easiest and fastest way to get going. Get pre-built binaries on [the Releases page](https://github.com/rljacobson/Levenshtein/releases). There are pre-built binaries for Linux, macOS, and Windows. Download the archive for your platform, unpack it, and put the library file in it (`libdamlev.so`, `libdamlev.dylib` or `libdamlev.dll`) in your MySQL `plugins` directory. Then procede to the [Installation](#installation) section.
 
 ### Configuration
 
@@ -28,11 +28,11 @@ You can set the following options on the CMake command line, for example `cmake 
 
 *Notes on buffer size.*
 
-For a single-row buffer, the size of the buffer required is just the size of the shortest string plus 1. There is a hard max set at ~16KB. This is the wrong tool for the job if you are using it for strings that large.
+`BUFFER_SIZE` counts `int`s, not bytes, so each buffer takes four times as many bytes as `BUFFER_SIZE` (16KB by default). For a single-row buffer, the size of the buffer required is the length of the longer string plus 1. There is a hard max of 16384 (`int`s). This is the wrong tool for the job if you are using it for strings that large.
 
 The algorithms that count transpositions (the `_t` functions) keep two rows, so they can hold strings of up to half the buffer size minus one (2047 characters by default); the others can hold strings of up to the buffer size minus one. A longer string is handled according to the Insufficient Buffer Size Policy:
 
-- `TRUNCATE_ON_BUFFER_EXCEEDED`: both strings are cut to the longest length that fits, and the result is for those prefixes.
+- `TRUNCATE_ON_BUFFER_EXCEEDED`: both strings are cut to the longest length that fits, and the result is for those prefixes. Two long strings that differ only after that length therefore have distance 0 (similarity 1.0), as if they were identical.
 - `RETURN_ZERO_ON_BUFFER_EXCEEDED`: the function returns 0. Note that for the edit distance functions 0 means the strings are identical.
 - `RETURN_NULL_ON_BUFFER_EXCEEDED`: the function returns `NULL`.
 
@@ -53,35 +53,7 @@ The Docker configuration is set up to persist the `build` directory. When you ru
    You may see some warning messages during the build process, typically related to type mismatches or other non-critical issues.
 
 3. **Build Completion**:
-   The build process is complete when you see an output similar to:
-
-```bash
-[+] Running 2/0
-✔ Network blazingfastlevenshtein_default  Created                                                                                                                0.0s
-✔ Container damlev_udf                    Created                                                                                                                0.0s
-Attaching to damlev_udf
-damlev_udf  | -- Using C++ standard: 17
-damlev_udf  | -- Plugin dir: set(MYSQL_PLUGIN_DIR /usr/local/mysql/lib/plugin)
-damlev_udf  | -- Include dir: -I/usr/include/mysql
-damlev_udf  | -- C_FLAGS:  -Ofast -Wall -pedantic -Wextra -I/usr/include/mysql
-damlev_udf  | -- Configuring done
-damlev_udf  | -- Generating done
-damlev_udf  | -- Build files have been written to: /code/build
-damlev_udf  | Scanning dependencies of target oneoff
-damlev_udf  | [  5%] Building CXX object CMakeFiles/oneoff.dir/tests/testoneoff.cpp.o
-damlev_udf  | [ 11%] Building CXX object CMakeFiles/oneoff.dir/damlev.cpp.o
-damlev_udf  | [ 16%] Linking CXX executable oneoff
-damlev_udf  | [ 16%] Built target oneoff
-damlev_udf  | Scanning dependencies of target unittest
-damlev_udf  | [ 22%] Building CXX object CMakeFiles/unittest.dir/tests/unittests.cpp.o
-damlev_udf  | [ 27%] Linking CXX executable unittest
-damlev_udf  | [ 33%] Built target unittest
-damlev_udf  | Scanning dependencies of target damlev
-damlev_udf  | [ 38%] Building CXX object CMakeFiles/damlev.dir/tests/unittests.cpp.o
-damlev_udf  | [ 44%] Linking CXX shared module libdamlev.so
-damlev_udf  | [ 77%] Built target damlev
-damlev_udf  | [100%] Built target benchmark
-```
+   The container configures the project with CMake and then runs `make`, which builds the library and the test and benchmark programs (CMake downloads GoogleTest for the tests). The build is complete when the output reaches a line beginning `[100%] Built target`. The container keeps running after that; stop it with `Ctrl+C` or `docker compose down`.
 
 4. **Check the `build` Directory**:
    After the build is complete, the `.so` file can be found at `build/src/libdamlev.so` on your host machine.
@@ -157,7 +129,7 @@ installation. If you have built the library from source, installation is done au
 $ ninja install # or make install
 ```
 
-If you have downloaded a prebuilt binary, you will need to put it in your MySQL / MariaDB `plugins` directory. You can query MySQL for 
+If you have downloaded a prebuilt binary, you will need to put it in your MySQL `plugins` directory. You can query MySQL for 
 that directory with the command:
 
 ```bash
@@ -203,7 +175,7 @@ To uninstall, unregister the UDF functions from within MySQL and delete the bina
 You will need elevated privileges. Start the MySQL commandline tool:
 
 ```bash
-$ mysql_config --plugindir
+$ mysql -u root
 ```
 
 Then execute the following to deregister the functions:

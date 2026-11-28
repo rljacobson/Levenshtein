@@ -23,10 +23,8 @@ Syntax:
 `String2`:  A string constant or column to be compared to `String1`.
 `PosInt`:   A positive integer. If the distance between `String1` and
             `String2` is greater than `PosInt`, `min_edit_dist_t()` will stop its
-            computation at `PosInt` and return `PosInt`. Make `PosInt` as
-            small as you can to improve speed and efficiency. For example,
-            if you put `where min_edit_dist_t(...) <= k` in a `where`-clause, make
-            `PosInt` be `k`.
+            computation at `PosInt` and return `PosInt + 1`. Make `PosInt` as
+            small as you can to improve speed and efficiency.
 
 Returns: Either an integer equal to the Damarau-Levenshtein edit distance between
 `String1` and `String2`, if that distance is minimal among all distances computed
@@ -57,7 +55,7 @@ constexpr const char
         MIN_EDIT_DIST_T_ARG_NUM_ERROR[] = "Wrong number of arguments. min_edit_dist_t() requires three arguments:\n"
                                     "\t1. A string\n"
                                     "\t2. A string\n"
-                                    "\t3. A maximum distance (0 <= int < ${DAMLEV_MAX_EDIT_DIST}).";
+                                    "\t3. A maximum distance (an integer >= 0; larger values are capped at the maximum supported distance).";
 constexpr const auto MIN_EDIT_DIST_T_ARG_NUM_ERROR_LEN = std::size(MIN_EDIT_DIST_T_ARG_NUM_ERROR) + 1;
 constexpr const char MIN_EDIT_DIST_T_MEM_ERROR[] = "Failed to allocate memory for min_edit_dist_t"
                                              " function.";
@@ -66,7 +64,7 @@ constexpr const char
         MIN_EDIT_DIST_T_ARG_TYPE_ERROR[] = "Arguments have wrong type. min_edit_dist_t() requires three arguments:\n"
                                      "\t1. A string\n"
                                      "\t2. A string\n"
-                                     "\t3. A maximum distance (0 <= int < ${DAMLEV_MAX_EDIT_DIST}).";
+                                     "\t3. A maximum distance (an integer >= 0; larger values are capped at the maximum supported distance).";
 constexpr const auto MIN_EDIT_DIST_T_ARG_TYPE_ERROR_LEN = std::size(MIN_EDIT_DIST_T_ARG_TYPE_ERROR) + 1;
 
 

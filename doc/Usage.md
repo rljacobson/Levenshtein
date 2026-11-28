@@ -1,9 +1,13 @@
 # Function Documentation, Usage, and Examples
 
+All of the functions compare strings byte by byte, so a character that takes more than one byte in UTF-8 (any
+character other than ASCII) counts as more than one character. If either string is `NULL`, every function returns
+`NULL`. A negative limit, or a threshold outside of [0.0, 1.0], is handled according to the bad max policy chosen
+when the library was built (see [Configuration](Building.md#configuration)); by default the function returns 0.
+
 ## Levenshtein Edit Distance: `edit_dist(String1, String2)`
 
-Computes the Levenshtein edit distance between two strings when the
-edit distance is less than a given number.
+Computes the Levenshtein edit distance between two strings.
 
 Syntax:
 
@@ -60,12 +64,12 @@ Syntax:
 `String2`:  A string constant or column to be compared to `String1`.
 `PosInt`:   A positive integer. If the distance between `String1` and
             `String2` is greater than `PosInt`, `bounded_edit_dist()` will stop its
-            computation at `PosInt` and return `PosInt`. Make `PosInt` as
+            computation at `PosInt` and return `PosInt + 1`. Make `PosInt` as
             small as you can to improve speed and efficiency. For example,
-            if you put `where bounded_edit_dist(...) < k` in a `where`-clause, make
+            if you put `where bounded_edit_dist(...) <= k` in a `where`-clause, make
             `PosInt` be `k`.
 
-Returns: Either an integer equal to the edit distance between `String1` and `String2` or `k`,
+Returns: Either an integer equal to the edit distance between `String1` and `String2` or `PosInt + 1`,
 whichever is smaller.
 
 Example Usage:
@@ -96,7 +100,7 @@ Syntax:
             `PosInt` be `k`.
 
 Returns: Either an integer equal to the Damarau-Levenshtein edit distance between
-`String1` and `String2` or `k+1`, whichever is smaller.
+`String1` and `String2` or `PosInt + 1`, whichever is smaller.
 
 Example Usage:
 
@@ -111,10 +115,10 @@ where `Name` has edit distance within 6 of "Vladimir Iosifovich Levenshtein".
 ## Damarau-Levenshtein Similarity: `similarity_t(String1, String2, RealNum)`
 
 
-Computes the normalized Damarau-Levenshtein edit distance between two strings.
-The normalization is the edit distance divided by the length of the longest string:
+Computes the Damarau-Levenshtein similarity of two strings, a number from 0.0 to 1.0
+computed from the edit distance normalized by the length of the longest string:
 
-    ("edit distance")/("length of longest string").
+    similarity = 1.0 - ("edit distance")/("length of longest string").
 
 One can easily use `bounded_edit_dist_t(..)` and this formula instead to achieve the same
 thing, so this can be seen as a convenience function. Note that the only variant of this
@@ -129,19 +133,19 @@ Syntax:
 `String1`:  A string constant or column.
 `String2`:  A string constant or column to be compared to `String1`.
 `RealNum`:  A number between 0.0 and 1.0 inclusive. If the similarity is less than 
-            `RealNum`,  `similarity_t()` will stop computation and return some number less than
-            `RealNum`. Make `RealNum` as close to 1.0 as possible.
+            `RealNum`,  `similarity_t()` will stop computation and return some number strictly
+            less than `RealNum`. Make `RealNum` as close to 1.0 as possible.
 
-Returns: A floating point number equal to the normalized edit distance between `String1` and
-`String2`.
+Returns: A floating point number equal to the similarity of `String1` and `String2` if it is at
+least `RealNum`, or some number less than `RealNum` otherwise.
 
 Example Usage:
 
     select Name, similarity_t(Name, "Vladimir Iosifovich Levenshtein", 0.80) as
-        EditDist from Customers where similarity_t(Name, "Vladimir Iosifovich Levenshtein", 0.80)  >= 0.80;
+        Similarity from Customers where similarity_t(Name, "Vladimir Iosifovich Levenshtein", 0.80)  >= 0.80;
 
-The above will return all rows `(Name, EditDist)` from the `Customers` table
-where `Name` at least 80% similar to "Vladimir Iosifovich Levenshtein".
+The above will return all rows `(Name, Similarity)` from the `Customers` table
+where `Name` is at least 80% similar to "Vladimir Iosifovich Levenshtein".
 
 
 ## Minimum Levenshtein Edit Distance / "Closest Match": `min_edit_dist(String1, String2, PosInt)`
@@ -165,10 +169,8 @@ Syntax:
 `String2`:  A string constant or column to be compared to `String1`.
 `PosInt`:   A positive integer. If the distance between `String1` and
             `String2` is greater than `PosInt`, `min_edit_dist()` will stop its
-            computation at `PosInt` and return `PosInt`. Make `PosInt` as
-            small as you can to improve speed and efficiency. For example,
-            if you put `where min_edit_dist(...) <= k` in a `where`-clause, make
-            `PosInt` be `k`.
+            computation at `PosInt` and return `PosInt + 1`. Make `PosInt` as
+            small as you can to improve speed and efficiency.
 
 Returns: Either an integer equal to the Levenshtein edit distance (without transpositions)
 between `String1` and `String2`, if that distance is minimal among all distances computed
@@ -179,13 +181,20 @@ Example Usage:
 
     select Name, min_edit_dist(Name, "Vladimir Iosifovich Levenshtein", 6) as EditDist
          from Customers
-         order by EditDist, Name asc;
+         order by EditDist, Name asc
+         limit 1;
 
-The above will return all rows `(Name, EditDist)` from the `Customers` table.
-The rows will be sorted in ascending order by `EditDist` and then by `Name`,
-and the first row(s) will have `EditDist` equal to the edit distance (without transpositions)
-between `Name` and "Vladimir Iosifovich Levenshtein" or 6, whichever is smaller. All
-other rows will have `EditDist`
+The above will return the row `(Name, EditDist)` from the `Customers` table whose `Name` is closest
+to "Vladimir Iosifovich Levenshtein", with `EditDist` equal to the edit distance (without
+transpositions) between them, or 7 if no `Name` is within 6. Without the `limit`, the first row(s)
+are the same, and all other rows have `EditDist` equal to some other unspecified larger number.
+
+Use the `min_` functions with `ORDER BY ... LIMIT`, not in a `WHERE` filter. A row that is farther
+away than the closest match found so far comes back as `current_min_distance + 1`, not its real
+distance. Once a match closer than `PosInt` has been found, that value is at most `PosInt`, so a filter
+such as `where min_edit_dist(...) <= PosInt` keeps rows that are much farther away. The
+`current_min_distance` is kept for the whole query and is not reset for each group of a `GROUP BY`,
+so later groups start from the smallest distance found in earlier groups.
 
 
 ## Minimum Damarau-Levenshtein Edit Distance / "Closest Match":  `min_edit_dist_t(String1, String2, PosInt)`
@@ -209,10 +218,8 @@ Syntax:
 `String2`:  A string constant or column to be compared to `String1`.
 `PosInt`:   A positive integer. If the distance between `String1` and
             `String2` is greater than `PosInt`, `min_edit_dist_t()` will stop its
-            computation at `PosInt` and return `PosInt`. Make `PosInt` as
-            small as you can to improve speed and efficiency. For example,
-            if you put `where min_edit_dist_t(...) <= k` in a `where`-clause, make
-            `PosInt` be `k`.
+            computation at `PosInt` and return `PosInt + 1`. Make `PosInt` as
+            small as you can to improve speed and efficiency.
 
 Returns: Either an integer equal to the Damarau-Levenshtein edit distance between
 `String1` and `String2`, if that distance is minimal among all distances computed
@@ -223,13 +230,16 @@ Example Usage:
 
     select Name, min_edit_dist_t(Name, "Vladimir Iosifovich Levenshtein", 6) as EditDist
          from Customers
-         order by EditDist, Name asc;
+         order by EditDist, Name asc
+         limit 1;
 
-The above will return all rows `(Name, EditDist)` from the `Customers` table.
-The rows will be sorted in ascending order by `EditDist` and then by `Name`,
-and the first row(s) will have `EditDist` equal to the edit distance between
-`Name` and "Vladimir Iosifovich Levenshtein" or 6, whichever is smaller. All
-other rows will have `EditDist` equal to some other unspecified larger number.
+The above will return the row `(Name, EditDist)` from the `Customers` table whose `Name` is closest
+to "Vladimir Iosifovich Levenshtein", with `EditDist` equal to the edit distance between them, or 7
+if no `Name` is within 6. Without the `limit`, the first row(s) are the same, and all other rows have
+`EditDist` equal to some other unspecified larger number.
+
+As with `min_edit_dist`, use this function with `ORDER BY ... LIMIT`, not in a `WHERE` filter, and note that
+`current_min_distance` is kept for the whole query, across `GROUP BY` groups.
 
 
 ## Minimum Damarau-Levenshtein Similarity / "Closest Match": `min_similarity_t(String1, String2, RealNumber)`
@@ -258,26 +268,27 @@ Syntax:
 
 `String1`:  A string constant or column.
 `String2`:  A string constant or column to be compared to `String1`.
-`PosInt`:   A positive integer. If the similarity between `String1` and
-            `String2` is less than `RealNumber`, `min_similarity_t()` will stop its
-            computation at `RealNumber` and return a number smaller than
-            `RealNumber`. Make `RealNumber` as large as you can to improve
-            speed and efficiency. For example, if you put
-            `where min_similarity_t(...) >= p` in a `where`-clause, make
-            `RealNumber` be `p`.
+`RealNumber`: A number between 0.0 and 1.0 inclusive. If the similarity between `String1` and
+            `String2` is less than `current_max_similarity`, `min_similarity_t()` will stop its
+            computation and return a number strictly less than
+            `current_max_similarity`. Make `RealNumber` as large as you can to improve
+            speed and efficiency.
 
 Returns: Either a real number equal to the similarity between `String1` and `String2`,
-if that distance is minimal among all distances computed in the query, or some
-unspecified number smaller than the minimum distance computed in the query.
+if that similarity is at least `current_max_similarity`, or some
+unspecified number smaller than `current_max_similarity`. As with the other `min_` functions,
+use it with `ORDER BY ... LIMIT`, not in a `WHERE` filter, and note that `current_max_similarity`
+is kept for the whole query, across `GROUP BY` groups.
 
 Example Usage:
 
     select Name, min_similarity_t(Name, "Vladimir Iosifovich Levenshtein", 0.75) as Similarity
          from Customers
-         order by Similarity, Name desc;
+         order by Similarity desc, Name asc
+         limit 1;
 
-The above will return all rows `(Name, Similarity)` from the `Customers` table.
-The rows will be sorted in descending order by `Similarity` and then by `Name`,
-and the first row(s) will have `Similarity` equal to the similarity between
-`Name` and "Vladimir Iosifovich Levenshtein" or 0.75, whichever is larger. All
-other rows will have `EditDist` equal to some other unspecified smaller number.
+The above will return the row `(Name, Similarity)` from the `Customers` table whose `Name` is most
+similar to "Vladimir Iosifovich Levenshtein", with `Similarity` equal to the similarity between
+them if it is at least 0.75. If no `Name` is at least 75% similar, `Similarity` is some number less
+than 0.75. Without the `limit`, the first row(s) are the same, and all other rows have `Similarity`
+equal to some other unspecified smaller number.
