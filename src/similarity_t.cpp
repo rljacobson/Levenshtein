@@ -51,10 +51,20 @@ constexpr const auto SIMILARITY_T_ARG_TYPE_ERROR_LEN = std::size(SIMILARITY_T_AR
 
 UDF_SIGNATURES_TYPE(similarity_t, double)
 
-/// Converts minimum allowed similarity to maximum allowed number of edits for a given string length.
-/// Assumes similarity is in the interval [0.0, 1.0].
+/// Converts minimum allowed similarity to maximum allowed number of edits for a given string length:
+/// the largest number of edits `e` with `1 - e/length >= similarity`. Assumes similarity is in the
+/// interval [0.0, 1.0].
+///
+/// The product `(1 - similarity) * length` carries floating-point error, so for a similarity such
+/// as 0.8 it can come out just below a whole number (0.9999999999999998 for a length of 5) and
+/// truncate to one edit too few. Then the result for a pair below the threshold,
+/// `1 - (max + 1)/length`, equals the threshold instead of being below it. Adding a small epsilon
+/// before truncating fixes this. The epsilon is far larger than the rounding error for any length
+/// we can handle, and far smaller than the gap `1/length` between two possible similarities.
 inline constexpr long long similarity_to_max_edits(double similarity, int length) {
-    return static_cast<int>((1.0 - similarity) * static_cast<double>(length));
+    if (length <= 0) return 0;
+    const long long edits = static_cast<long long>((1.0 - similarity) * static_cast<double>(length) + 1e-9);
+    return std::max(0LL, std::min(edits, static_cast<long long>(length)));
 }
 
 /// The early exits in `prealgorithm.h` know the answer as a number of edits. This converts it to

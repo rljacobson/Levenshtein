@@ -199,3 +199,16 @@ target_compile_definitions(bad_argument_tests PRIVATE
         DAMLEV_BUFFER_SIZE=${DAMLEV_BUFFER_SIZE}
 )
 add_test(NAME bad_argument_tests COMMAND bad_argument_tests)
+
+# Tests that a similarity threshold never lets through a pair whose similarity is below it, including
+# thresholds such as 0.8 that floating-point rounding used to turn into one edit too few. Compares with
+# a full-matrix reference on random pairs. Needs neither GoogleTest nor Boost.
+add_executable(similarity_threshold_tests
+        ${CMAKE_CURRENT_SOURCE_DIR}/similarity_threshold_tests.cpp
+        ../src/similarity_t.cpp
+        ../src/min_similarity_t.cpp
+)
+target_compile_definitions(similarity_threshold_tests PRIVATE
+        DAMLEV_BUFFER_SIZE=${DAMLEV_BUFFER_SIZE}
+)
+add_test(NAME similarity_threshold_tests COMMAND similarity_threshold_tests)
