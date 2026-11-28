@@ -34,7 +34,7 @@ Algorithm renames
  - [ ] One-off: make two strings configurable instead of hard coded.
  - [ ] Need to look at CMake files and decide how to clean them up a bit for linux and windows builds.
  - [ ] Test our include/mysql-8-0-39, put all mysql source code version in the include, this removes the need to use host system for build, allows for cross compiler, would also allow other verisons to be built. EDIT: This is tricky. We'll always be chasing new versions, different platforms. Using the system header is probably the right thing to do.
- - [ ] Policy for buffer exceeded is not implemented. We just return 0. However, policy is selectable in CMakeLists.txt.
+ - [x] Policy for buffer exceeded is implemented in `prealgorithm.h`. The policy is selectable in CMakeLists.txt.
  - [ ] In description of optimizations, discuss the condition `start_j = std::max(1, i - (effective_max - minimum_within_row))` and `start_j = std::max(1, i - effective_max)`.
 
 # Changes Made

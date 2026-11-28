@@ -80,6 +80,24 @@ target_include_directories(compareoneoff PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
+# Tests for strings that are too long for the buffer. Needs neither GoogleTest nor Boost.
+add_executable(long_string_tests
+        ${CMAKE_CURRENT_SOURCE_DIR}/long_string_tests.cpp
+        ../src/edit_dist.cpp
+        ../src/edit_dist_t.cpp
+        ../src/bounded_edit_dist.cpp
+        ../src/bounded_edit_dist_t.cpp
+        ../src/min_edit_dist.cpp
+        ../src/min_edit_dist_t.cpp
+        ../src/similarity_t.cpp
+        ../src/min_similarity_t.cpp
+)
+target_compile_definitions(long_string_tests PRIVATE
+        DAMLEV_BUFFER_SIZE=${DAMLEV_BUFFER_SIZE}
+)
+add_test(NAME long_string_tests COMMAND long_string_tests)
+
+
 add_executable(benchmark
         ${CMAKE_CURRENT_SOURCE_DIR}/benchmark.cpp
         ${DAMLEV_SOURCES}

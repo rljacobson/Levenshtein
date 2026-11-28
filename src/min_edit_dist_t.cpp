@@ -151,7 +151,10 @@ long long min_edit_dist_t(UDF_INIT *initid, UDF_ARGS *args, [[maybe_unused]] cha
     // The pre-algorithm code is the same for all algorithm variants. It handles
     //     - basic setup & initialization
     //     - trimming of common prefix/suffix
+    // This algorithm needs a buffer of size 2*(m+1), where m is the length of the longer string.
+#define PREALGORITHM_MAX_LENGTH (DAMLEV_MAX_EDIT_DIST/2 - 1)
 #include "prealgorithm.h"
+#undef PREALGORITHM_MAX_LENGTH
 
     // Check if buffer size required exceeds available buffer size. This algorithm needs
     // a buffer of size 2*(m+1). Because of trimming, m may be smaller than the length

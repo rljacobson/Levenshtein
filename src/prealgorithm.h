@@ -36,6 +36,33 @@ file to convert the number of edits for strings of the given (longest) length to
     // Let's make some string views so we can use the STL.
     std::string_view query{args->args[0], args->lengths[0]};
     std::string_view subject{args->args[1], args->lengths[1]};
+
+#ifdef PREALGORITHM_MAX_LENGTH
+    // Each algorithm defines `PREALGORITHM_MAX_LENGTH`, the longest string its buffer can hold.
+    // A longer string is handled according to the policy selected in CMakeLists.txt.
+    if (query.length() > static_cast<size_t>(PREALGORITHM_MAX_LENGTH)
+        || subject.length() > static_cast<size_t>(PREALGORITHM_MAX_LENGTH)) {
+#ifdef CAPTURE_METRICS
+        metrics.buffer_exceeded++;
+#endif
+#if defined(RETURN_NULL_ON_BUFFER_EXCEEDED)
+#ifdef CAPTURE_METRICS
+        metrics.total_time += call_timer.elapsed();
+#endif
+        *is_null = 1;
+        return 0;
+#elif defined(RETURN_ZERO_ON_BUFFER_EXCEEDED)
+#ifdef CAPTURE_METRICS
+        metrics.total_time += call_timer.elapsed();
+#endif
+        return 0;
+#else
+        // TRUNCATE_ON_BUFFER_EXCEEDED, the default: compare only the part of each string that fits.
+        query   = query.substr(0, PREALGORITHM_MAX_LENGTH);
+        subject = subject.substr(0, PREALGORITHM_MAX_LENGTH);
+#endif
+    }
+#endif
 /*
     // Skip any common prefix.
     auto prefix_mismatch = std::mismatch(subject.begin(), subject.end(), query.begin(), query.end());
