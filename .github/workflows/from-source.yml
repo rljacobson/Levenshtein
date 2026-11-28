@@ -1,0 +1,220 @@
+# Follows the "Building From Source" instructions in doc/Building.md on Linux, macOS and Windows: runs the documented
+# build and install commands exactly as written, then checks every documented step against the system's own MySQL
+# or MariaDB server (see tests/server/check_documented_steps.sh). Also builds with Docker Compose as documented, and
+# with each CMake option, and checks that each option takes effect. Runs on every pull request and every push to
+# master.
+name: From source
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  linux:
+    name: ${{ matrix.image }}, ${{ matrix.generator }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # Ubuntu and Oracle Linux with their MySQL packages, Debian with its MariaDB packages.
+        image: ['ubuntu:24.04', 'ubuntu:22.04', 'debian:12', 'oraclelinux:9']
+        generator: [ninja, make]
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Build, install and check in a fresh ${{ matrix.image }} container
+        run: |
+          docker run --rm -v "$PWD":/src:ro "${{ matrix.image }}" \
+              bash -c 'cp -r /src /w && cd /w && tests/server/linux_from_source.sh ${{ matrix.generator }}'
+
+  macos:
+    name: macOS, Homebrew MySQL, ${{ matrix.generator }}
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        generator: [ninja, make]
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Install MySQL and Ninja
+        run: |
+          brew install mysql ninja
+          mysql --version
+
+      - name: Start MySQL
+        run: |
+          mysqld --initialize-insecure "--datadir=$PWD/data"
+          mysqld "--datadir=$PWD/data" --port=3307 --bind-address=127.0.0.1 "--socket=$PWD/mysql.sock" --mysqlx=OFF \
+              > mysqld.log 2>&1 &
+          for i in $(seq 1 60); do
+            if mysqladmin --no-defaults -uroot --protocol=tcp --host=127.0.0.1 --port=3307 ping >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          mysql --no-defaults -uroot --protocol=tcp --host=127.0.0.1 --port=3307 -N -e 'SELECT VERSION(), @@plugin_dir'
+
+      - name: Build and install with the ${{ matrix.generator }} commands in doc/Building.md
+        run: |
+          client=(mysql --no-defaults -uroot --protocol=tcp --host=127.0.0.1 --port=3307)
+          server_dir=$("${client[@]}" -N -B -e 'SELECT @@plugin_dir;')
+          echo "server: ${server_dir%/}"
+          echo "mysql_config: $(mysql_config --plugindir)"
+          if [ "${server_dir%/}" != "$(mysql_config --plugindir | sed 's:/$::')" ]; then
+            echo "They differ, so pass the server's directory to CMake, as doc/Building.md says."
+            export CMAKE_EXTRA_ARGS="-DMYSQL_PLUGIN_DIR=${server_dir%/}"
+          fi
+          tests/server/run_documented_build.sh ${{ matrix.generator }}
+
+      - name: Check every documented step against the installed library
+        run: |
+          library=$(find build -name libdamlev.dylib -not -path '*/_deps/*' | head -n 1)
+          test -n "$library"
+          tests/server/check_documented_steps.sh --local "$library" --installed -- \
+              mysql --no-defaults -uroot --protocol=tcp --host=127.0.0.1 --port=3307
+
+      - name: Show the MySQL log
+        if: always()
+        run: tail -n 50 mysqld.log || true
+
+  windows:
+    name: Windows, MySQL 8.0, Visual Studio
+    runs-on: windows-2022
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      # MySQL is already installed on the runner, but not set up or running.
+      - name: Start MySQL
+        run: |
+          home="$(ls -d "/c/Program Files/MySQL/MySQL Server "* | sort | tail -n 1)"
+          echo "MYSQL_BIN=$home/bin" >> "$GITHUB_ENV"
+          W=$(pwd -W)
+          "$home/bin/mysqld" --no-defaults --initialize-insecure "--datadir=$W/data"
+          "$home/bin/mysqld" --no-defaults "--datadir=$W/data" --port=3307 --bind-address=127.0.0.1 --mysqlx=OFF \
+              > mysqld.log 2>&1 &
+          for i in $(seq 1 60); do
+            if "$home/bin/mysqladmin" --no-defaults -uroot --protocol=tcp --host=127.0.0.1 --port=3307 ping >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          "$home/bin/mysql" --no-defaults -uroot --protocol=tcp --host=127.0.0.1 --port=3307 -N -e 'SELECT VERSION(), @@plugin_dir'
+
+      - name: Build and install with the Windows commands in doc/Building.md
+        run: tests/server/run_documented_build.sh windows
+
+      - name: Check every documented step against the installed library
+        run: |
+          library=$(find build -name libdamlev.dll -not -path '*/_deps/*' | head -n 1)
+          test -n "$library"
+          tests/server/check_documented_steps.sh --local "$library" --installed -- \
+              "$MYSQL_BIN/mysql" --no-defaults -uroot --protocol=tcp --host=127.0.0.1 --port=3307
+
+      - name: Show the MySQL log
+        if: always()
+        run: tail -n 50 mysqld.log || true
+
+  compose:
+    name: Docker Compose
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      # doc/Building.md: run `docker compose up --build`, wait for a line beginning `[100%] Built target`, find the
+      # library at build/src/libdamlev.so, and stop the container with `docker compose down`.
+      - name: Build with docker compose up --build
+        run: |
+          docker compose up --build > compose.log 2>&1 &
+          for i in $(seq 1 120); do
+            if grep -q '\[100%\] Built target' compose.log; then break; fi
+            sleep 5
+          done
+          tail -n 20 compose.log
+          grep -q '\[100%\] Built target' compose.log
+          # make prints a line for each target; wait for it to finish them all.
+          for i in $(seq 1 60); do
+            if ! docker exec damlev_udf pgrep -x make >/dev/null 2>&1; then break; fi
+            sleep 5
+          done
+          docker compose down
+          ls -l build/src/libdamlev.so
+
+      # The compose image is Ubuntu 22.04, so load the library into a server on a system at least that new.
+      - name: Check every documented step against the library
+        run: |
+          docker run -d --name mariadb -e MARIADB_ROOT_PASSWORD=root mariadb:11.4
+          for i in $(seq 1 90); do
+            if docker exec mariadb mariadb -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          cp build/src/libdamlev.so "$RUNNER_TEMP/libdamlev.so"
+          tests/server/check_documented_steps.sh mariadb mariadb "$RUNNER_TEMP/libdamlev.so"
+
+  options:
+    name: CMake option ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Each query must print 1 when the option has taken effect. Strings of 5000 bytes are longer than the
+          # default buffer allows (4095 bytes) and shorter than BUFFER_SIZE=8192 allows (8191 bytes).
+          - name: defaults
+            options: ''
+            # Truncated to 4095 bytes each, two different strings are 4095 edits apart; the other policies give 0 or NULL.
+            query: "SELECT bounded_edit_dist('a','b',-1) = 0 AND edit_dist(REPEAT('a',5000), REPEAT('b',5000)) = 4095"
+          - name: BUFFER_SIZE=8192
+            options: -DBUFFER_SIZE=8192
+            query: "SELECT edit_dist(REPEAT('a',5000), CONCAT(REPEAT('a',4999),'b')) = 1 AND edit_dist_t(REPEAT('a',4000), CONCAT(REPEAT('a',3999),'b')) = 1"
+          - name: BAD_MAX_POLICY=RETURN_NULL_ON_BAD_MAX
+            options: -DBAD_MAX_POLICY=RETURN_NULL_ON_BAD_MAX
+            query: "SELECT bounded_edit_dist('a','b',-1) IS NULL AND similarity_t('a','b',1.5) IS NULL AND bounded_edit_dist('a','b',1) = 1"
+          - name: BUFFER_EXCEEDED_POLICY=RETURN_NULL_ON_BUFFER_EXCEEDED
+            options: -DBUFFER_EXCEEDED_POLICY=RETURN_NULL_ON_BUFFER_EXCEEDED
+            query: "SELECT edit_dist(REPEAT('a',5000), REPEAT('a',5000)) IS NULL AND edit_dist('a','b') = 1"
+          - name: BUFFER_EXCEEDED_POLICY=RETURN_ZERO_ON_BUFFER_EXCEEDED
+            options: -DBUFFER_EXCEEDED_POLICY=RETURN_ZERO_ON_BUFFER_EXCEEDED
+            query: "SELECT edit_dist(REPEAT('a',5000), REPEAT('b',5000)) = 0 AND edit_dist('a','b') = 1"
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Build the library with ${{ matrix.name }}
+        run: |
+          docker run --rm -v "$PWD":/w -w /w -e OPTIONS="${{ matrix.options }}" oraclelinux:8.10 bash -c '
+            set -euo pipefail
+            dnf install -y -q --enablerepo=ol8_codeready_builder gcc-c++ make cmake git mysql-devel
+            cmake -S . -B build-ol8 -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF $OPTIONS | tee configure.log
+            cmake --build build-ol8 --target damlev --parallel
+            cp "$(find build-ol8 -name libdamlev.so | head -n 1)" /w/libdamlev.so'
+          # CMake prints the settings it used; check that it took the option.
+          for option in ${{ matrix.options }}; do
+            setting=${option#-D}
+            grep -q "${setting%%=*}.*: ${setting#*=}\$" configure.log || { echo "CMake did not use $setting"; exit 1; }
+          done
+
+      - name: Load it into MySQL and check that the option took effect
+        run: |
+          docker run -d --name mysql -e MYSQL_ROOT_PASSWORD=root mysql:8.4
+          for i in $(seq 1 90); do
+            if docker exec mysql mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          docker cp libdamlev.so mysql:/usr/lib64/mysql/plugin/libdamlev.so
+          sql() { docker exec -i mysql mysql -h127.0.0.1 -uroot -proot -N -B "$@"; }
+          sql -e "CREATE FUNCTION edit_dist RETURNS INTEGER SONAME 'libdamlev.so';
+                  CREATE FUNCTION edit_dist_t RETURNS INTEGER SONAME 'libdamlev.so';
+                  CREATE FUNCTION bounded_edit_dist RETURNS INTEGER SONAME 'libdamlev.so';
+                  CREATE FUNCTION similarity_t RETURNS REAL SONAME 'libdamlev.so';"
+          got=$(sql -e "${{ matrix.query }}")
+          echo "${{ matrix.query }} -> $got"
+          [ "$got" = 1 ]
