@@ -72,11 +72,16 @@ int similarity_t_init(UDF_INIT *initid, UDF_ARGS *args, char *message) {
         strncpy(message, SIMILARITY_T_ARG_NUM_ERROR, SIMILARITY_T_ARG_NUM_ERROR_LEN);
         return 1;
     }
-        // The arguments need to be of the right type.
-    else if (args->arg_type[0] != STRING_RESULT || args->arg_type[1] != STRING_RESULT || args->arg_type[2] != REAL_RESULT) {
+        // The arguments need to be of the right type. The third can be any number: MySQL passes a
+        // literal such as `0.5` as DECIMAL_RESULT and `1` as INT_RESULT, not as REAL_RESULT.
+    else if (args->arg_type[0] != STRING_RESULT || args->arg_type[1] != STRING_RESULT
+             || (args->arg_type[2] != REAL_RESULT && args->arg_type[2] != DECIMAL_RESULT
+                 && args->arg_type[2] != INT_RESULT)) {
         strncpy(message, SIMILARITY_T_ARG_TYPE_ERROR, SIMILARITY_T_ARG_TYPE_ERROR_LEN);
         return 1;
     }
+    // Ask MySQL to convert the third argument to a double before each call.
+    args->arg_type[2] = REAL_RESULT;
 
     // Attempt to preallocate a buffer.
     initid->ptr = (char *)new(std::nothrow) int[DAMLEV_MAX_EDIT_DIST];

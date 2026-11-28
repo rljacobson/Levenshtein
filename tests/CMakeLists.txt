@@ -59,6 +59,18 @@ target_link_libraries(unittest PRIVATE
 )
 
 
+# Checks which argument types the similarity functions accept. Needs neither GoogleTest nor Boost.
+add_executable(argument_type_tests
+        ${CMAKE_CURRENT_SOURCE_DIR}/argument_type_tests.cpp
+        ../src/similarity_t.cpp
+        ../src/min_similarity_t.cpp
+)
+target_compile_definitions(argument_type_tests PRIVATE
+        DAMLEV_BUFFER_SIZE=${DAMLEV_BUFFER_SIZE}
+)
+add_test(NAME argument_type_tests COMMAND argument_type_tests)
+
+
 add_executable(compareoneoff
         ${CMAKE_CURRENT_SOURCE_DIR}/compareoneoff.cpp
         ../src/bounded_edit_dist.cpp
