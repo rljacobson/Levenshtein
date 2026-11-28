@@ -3,8 +3,7 @@
 #include <vector>
 #include <random>
 #include <algorithm>
-#include <boost/interprocess/mapped_region.hpp>
-#include <boost/interprocess/file_mapping.hpp>
+#include <fstream>
 #include <sstream>
 #include "testharness.hpp"
 #ifndef WORD_COUNT
@@ -24,15 +23,10 @@ struct TestCase {
 int LOOP =1000000;
 int FAILED =1;
 
-std::vector<std::string> readWordsFromMappedFile(const boost::interprocess::mapped_region& region, unsigned maximumWords) {
-    const char* begin = static_cast<const char*>(region.get_address());
-    const char* end = begin + region.get_size();
-    std::string fileContent(begin, end);
-
-    std::istringstream iss(fileContent);
+std::vector<std::string> readWordsFromFile(std::istream& file, unsigned maximumWords) {
     std::vector<std::string> words;
     std::string word;
-    while (iss >> word && words.size() < maximumWords) {
+    while (words.size() < maximumWords && file >> word) {
         words.push_back(word);
     }
 
@@ -165,23 +159,17 @@ int main() {
     std::string fallbackFilePath = "/usr/share/dict/words";  // Fallback file path
     unsigned maximum_size = WORD_COUNT;
 
-    boost::interprocess::file_mapping text_file;
-    boost::interprocess::mapped_region text_file_buffer;  // Corrected declaration
-
-    try {
-        text_file = boost::interprocess::file_mapping(primaryFilePath.c_str(), boost::interprocess::read_only);
-        text_file_buffer = boost::interprocess::mapped_region(text_file, boost::interprocess::read_only);  // Initialization
-    } catch (const boost::interprocess::interprocess_exception& ePrimary) {
-        try {
-            text_file = boost::interprocess::file_mapping(fallbackFilePath.c_str(), boost::interprocess::read_only);
-            text_file_buffer = boost::interprocess::mapped_region(text_file, boost::interprocess::read_only);  // Initialization
-        } catch (const boost::interprocess::interprocess_exception& eFallback) {
+    std::ifstream text_file(primaryFilePath);
+    if (!text_file) {
+        text_file.clear();
+        text_file.open(fallbackFilePath);
+        if (!text_file) {
             std::cerr << "Could not open fallback file " << fallbackFilePath << '.' << std::endl;
             return EXIT_FAILURE;
         }
     }
 
-    std::vector<std::string> wordList = readWordsFromMappedFile(text_file_buffer, maximum_size);
+    std::vector<std::string> wordList = readWordsFromFile(text_file, maximum_size);
 
     std::vector<TestCase> testCases = {
             // Your predefined test cases

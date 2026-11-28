@@ -19,7 +19,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake g++ make git libmysqlclient-dev libboost-dev
+          sudo apt-get install -y --no-install-recommends cmake g++ make git libmysqlclient-dev
 
       # GoogleTest 1.12.1 declares a minimum CMake version that CMake 4 no longer accepts by default.
       - name: Configure
