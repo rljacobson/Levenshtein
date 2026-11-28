@@ -21,16 +21,14 @@ file to convert the number of edits for strings of the given (longest) length to
     call_timer.start();
 #endif
 
-    // Handle null strings
+    // A NULL string has no distance to anything, so the result is NULL, as for SQL's own functions.
+    // This needs `initid->maybe_null = 1` in the `_init` function, or MySQL ignores `is_null`.
     if (!args->args[0] || !args->args[1]) {
 #ifdef CAPTURE_METRICS
         metrics.total_time += call_timer.elapsed();
-        metrics.exit_length_difference++;
 #endif
-        return PREALGORITHM_RESULT(
-                static_cast<long long>(std::max(args->lengths[0], args->lengths[1])),
-                static_cast<long long>(std::max(args->lengths[0], args->lengths[1]))
-        );
+        *is_null = 1;
+        return 0;
     }
 
     // Let's make some string views so we can use the STL.
@@ -103,15 +101,6 @@ file to convert the number of edits for strings of the given (longest) length to
     const int n = static_cast<int>(subject.length()); // Cast size_type to int
     const int m = static_cast<int>(query.length()); // Cast size_type to int
 
-    // It's possible we "trimmed" an entire string.
-    if(n==0) {
-#ifdef CAPTURE_METRICS
-        metrics.exit_length_difference++;
-        metrics.total_time += call_timer.elapsed();
-#endif
-        return PREALGORITHM_RESULT(m, m);
-    }
-
 #ifndef SUPPRESS_MAX_CHECK
     // Distance is at least the difference in the lengths of the strings.
     if (m-n > static_cast<int>(max)) {
@@ -122,6 +111,16 @@ file to convert the number of edits for strings of the given (longest) length to
         return PREALGORITHM_RESULT(max + 1, m); // Return max+1 by convention.
     }
 #endif
+
+    // It's possible we "trimmed" an entire string. This comes after the check above so that an
+    // empty string compared with one longer than the limit gives max+1, like any other string.
+    if(n==0) {
+#ifdef CAPTURE_METRICS
+        metrics.exit_length_difference++;
+        metrics.total_time += call_timer.elapsed();
+#endif
+        return PREALGORITHM_RESULT(m, m);
+    }
     // Re-initialize buffer before calculation
     std::iota(buffer, buffer + m + 1, 0);
 

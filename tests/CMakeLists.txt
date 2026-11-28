@@ -212,3 +212,22 @@ target_compile_definitions(similarity_threshold_tests PRIVATE
         DAMLEV_BUFFER_SIZE=${DAMLEV_BUFFER_SIZE}
 )
 add_test(NAME similarity_threshold_tests COMMAND similarity_threshold_tests)
+
+
+# Tests NULL and empty strings for all eight functions: a NULL string gives NULL, and an empty string
+# respects the limit. Needs neither GoogleTest nor Boost.
+add_executable(null_empty_tests
+        ${CMAKE_CURRENT_SOURCE_DIR}/null_empty_tests.cpp
+        ../src/edit_dist.cpp
+        ../src/edit_dist_t.cpp
+        ../src/bounded_edit_dist.cpp
+        ../src/bounded_edit_dist_t.cpp
+        ../src/min_edit_dist.cpp
+        ../src/min_edit_dist_t.cpp
+        ../src/similarity_t.cpp
+        ../src/min_similarity_t.cpp
+)
+target_compile_definitions(null_empty_tests PRIVATE
+        DAMLEV_BUFFER_SIZE=${DAMLEV_BUFFER_SIZE}
+)
+add_test(NAME null_empty_tests COMMAND null_empty_tests)

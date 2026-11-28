@@ -75,11 +75,8 @@ int edit_dist_t_init(UDF_INIT *initid, UDF_ARGS *args, char *message) {
     //    1. Negative max distance provided
     //    2. Buffer size required is greater than available buffer allocated.
     // The policy for how to handle these cases is selectable in the CMakeLists.txt file.
-#if defined(RETURN_NULL_ON_BAD_MAX) || defined(RETURN_NULL_ON_BUFFER_EXCEEDED)
+    // The result is NULL when either string is NULL.
     initid->maybe_null = 1;
-#else
-    initid->maybe_null = 0;
-#endif
 
     return 0;
 }
