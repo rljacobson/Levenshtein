@@ -251,6 +251,13 @@ void RunLevenshteinTest(const char* function_name, Func applyEditFunc, const std
         );
         algorithm_a_teardown();
 
+#if ALGORITHM_A_COUNT==3 || ALGORITHM_B_COUNT==3
+        // A bounded algorithm returns `max_distance + 1` for every distance over `max_distance`,
+        // so the two results can only be compared up to that value.
+        result = std::min(result, max_distance + 1);
+        testCase.expectedDistance = std::min(testCase.expectedDistance, max_distance + 1);
+#endif
+
         // Record failures
         if (result != testCase.expectedDistance) {
             PrintFailedTestCase(testCase, result);

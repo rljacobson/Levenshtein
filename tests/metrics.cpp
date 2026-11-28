@@ -7,6 +7,7 @@ Distributed under the MIT License. See License.txt for details.
 #include <iomanip> // for std::setw
 #include <locale>
 #include <sstream>
+#include <stdexcept>
 #include <cmath>
 
 // Global array to hold performance metrics for each algorithm
@@ -54,7 +55,13 @@ void initialize_metrics() {
 std::string formatWithCommas(uint64_t value) {
     // std::locale locale("");
     std::ostringstream oss;
-    oss.imbue(std::locale("en_US.UTF-8")); // Use the user's locale
+    // The comma separators come from the en_US locale. It is not installed on every system (a
+    // minimal Docker image has only the "C" locale), and asking for a missing locale throws.
+    try {
+        oss.imbue(std::locale("en_US.UTF-8"));
+    } catch (const std::runtime_error&) {
+        // Keep the default locale, which prints the number without separators.
+    }
     oss << std::fixed << value; // Convert the integer to a fixed format
     return oss.str();
 }
