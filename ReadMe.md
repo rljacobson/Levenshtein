@@ -3,12 +3,15 @@
 [![Linux](https://github.com/rljacobson/Levenshtein/actions/workflows/linux.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/linux.yml)
 [![Windows](https://github.com/rljacobson/Levenshtein/actions/workflows/windows.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/windows.yml)
 [![macOS](https://github.com/rljacobson/Levenshtein/actions/workflows/macos.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/macos.yml)
+[![MySQL](https://github.com/rljacobson/Levenshtein/actions/workflows/mysql.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/mysql.yml)
 [![MariaDB](https://github.com/rljacobson/Levenshtein/actions/workflows/mariadb.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/mariadb.yml)
+[![Tested on MySQL 8.0, 8.4, 9.7 and 26.10](https://img.shields.io/badge/MySQL-8.0%20%7C%208.4%20%7C%209.7%20%7C%2026.10-4479A1?logo=mysql&logoColor=white)](https://github.com/rljacobson/Levenshtein/actions/workflows/mysql.yml)
+[![Tested on MariaDB 10.11, 11.4 and 11.8](https://img.shields.io/badge/MariaDB-10.11%20%7C%2011.4%20%7C%2011.8-003545?logo=mariadb&logoColor=white)](https://github.com/rljacobson/Levenshtein/actions/workflows/mariadb.yml)
 [![Latest release](https://img.shields.io/github/v/release/rljacobson/Levenshtein)](https://github.com/rljacobson/Levenshtein/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/rljacobson/Levenshtein)](License.txt)
 
 An extremely fast and efficient implementation of Levenshtein edit distance and Damerau–Levenshtein edit distance for
-MySQL / MariaDB. This UDF is implemented in C++.
+MySQL and MariaDB. This UDF is implemented in C++.
 
 The _edit distance_ between two strings is defined as the minimum number of edits required to transform one string into
 the other. The difference between _Levenshstein_ edit distance and _Damerau–Levenshtein_ edit distance is in what counts
@@ -42,7 +45,7 @@ The most interesting feature of this library is a variant optimized for finding 
 
 What the prebuilt files work with:
 
-- **MySQL 8.0 or newer.** One file serves every version, because MySQL's interface for loadable functions is the same in all of them. Before a release is published, the Linux files are loaded into MySQL 8.0, the Windows file into 8.4 and the macOS file into the current Homebrew version.
+- **MySQL 8.0 or newer.** One file serves every version, because MySQL's interface for loadable functions is the same in all of them. On every change the Linux library is loaded into the official MySQL 8.0, 8.4, 9.7 and 26.10 Docker images, on x86-64 and ARM64, and every function is called. Before a release is published, the Linux files are also loaded into MySQL 8.0, the Windows file into 8.4 and the macOS file into the current Homebrew version.
 - **Linux:** glibc 2.28 or newer. That is RHEL 8, Oracle Linux 8, Debian 10, Ubuntu 20.04, anything newer, and the official MySQL Docker images.
 - **macOS:** 11 or newer.
 - **Windows:** 64-bit. The Visual C++ runtime does not need to be installed.
@@ -76,6 +79,11 @@ This UDF provides several different functions for different use cases.
 - The `min_` functions only come in the bounded variety. If you want unbounded, set the bound to a very high number.
 - Similarity is a number from 0.0 to 1.0 interpreted as a percent similarity. Its advantage is that it is independent of string length. Similarity is computed by *normalizing* the edit distance by dividing it by the length of the longest string and subtracting that number from 100%: $100\% - \frac{\text{edit distance}}{\text{max}(\;\text{length}(\text{string1}),\; \text{length}(\text{string2})\;)}$
 - There is no plain `similarity`, only `similarity_t`. If you want a similarity without transpositions, you can either compute it yourself using `edit_dist` and the formula for similarity, or you can request we add it.
+- **If the column can contain `NULL`, add `where Column is not null` to your query.** Every function returns `NULL`
+  for a `NULL` string, and `NULL` sorts before every number, so a query such as
+  `order by edit_dist(Name, 'Smith') limit 1` returns a row with no `Name` instead of the closest one. The function is
+  called once per row and can only return a value for it, so it cannot drop those rows; only the query can. See
+  [NULL values](doc/Usage.md#null-values-always-add-where--is-not-null).
 
 ## Limitations
 
@@ -112,7 +120,10 @@ The library is built and its tests are run on every pull request and on every ch
 | Linux | Ubuntu 22.04 and 24.04, each on x86-64 and ARM64 | GCC 11 and 13 |
 | Windows | Windows Server 2022 and 2025 | Visual Studio 2022 and 2026 |
 | macOS | macOS 15 and 26, on Apple Silicon | Apple Clang |
+| MySQL | MySQL 8.0, 8.4, 9.7 and 26.10 (official Docker images), each on x86-64 and ARM64 | GCC 8 (Oracle Linux 8, as for the release files) |
 | MariaDB | MariaDB 10.11, 11.4 and 11.8 (official Docker images), each on x86-64 and ARM64 | GCC 8 (Oracle Linux 8, as for the release files) |
+
+On MySQL and MariaDB the tests follow the documentation step by step: they install the library and register the functions with the SQL in [Building and Installing](doc/Building.md), run every example in [Usage](doc/Usage.md) and check its result, then update and uninstall the library as the documentation says.
 
 The badges at the top of this page show the current result for each system.
 

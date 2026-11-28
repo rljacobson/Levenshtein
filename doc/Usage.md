@@ -5,6 +5,30 @@ character other than ASCII) counts as more than one character. If either string 
 `NULL`. A negative limit, or a threshold outside of [0.0, 1.0], is handled according to the bad max policy chosen
 when the library was built (see [Configuration](Building.md#configuration)); by default the function returns 0.
 
+## NULL values: always add `where ... is not null`
+
+**If the column you search can contain `NULL`, add `where Column is not null` to your query.** This matters most
+in a database that has not been cleaned, where some rows are missing a value.
+
+Why the library cannot do this for you: MySQL calls a function once for each row, passing it only that row's
+values. The function returns one value for that row; it cannot remove the row from the result. Only the query can
+leave rows out. For a `NULL` string every function returns `NULL`, because there is no distance to a missing value.
+
+What goes wrong without it: MySQL and MariaDB sort `NULL` before every number. A query that sorts by distance to find
+the closest match, such as
+
+    select Name from Customers
+        order by edit_dist(Name, "Vladimir Iosifovich Levenshtein")
+        limit 1;
+
+returns a row whose `Name` is `NULL`, not the closest name, whenever the table has such a row. With
+`where Name is not null` it returns the closest name.
+
+A filter on the result, as in `where bounded_edit_dist(...) <= 6`, also leaves out `NULL` rows, because `NULL` never
+passes a comparison. A sort from largest to smallest puts them last. Adding `where Name is not null` anyway costs
+nothing, and it keeps the query correct if someone later changes the filter or the sort, so the examples below
+use it wherever they sort.
+
 ## Levenshtein Edit Distance: `edit_dist(String1, String2)`
 
 Computes the Levenshtein edit distance between two strings.
@@ -181,6 +205,7 @@ Example Usage:
 
     select Name, min_edit_dist(Name, "Vladimir Iosifovich Levenshtein", 6) as EditDist
          from Customers
+         where Name is not null
          order by EditDist, Name asc
          limit 1;
 
@@ -188,6 +213,8 @@ The above will return the row `(Name, EditDist)` from the `Customers` table whos
 to "Vladimir Iosifovich Levenshtein", with `EditDist` equal to the edit distance (without
 transpositions) between them, or 7 if no `Name` is within 6. Without the `limit`, the first row(s)
 are the same, and all other rows have `EditDist` equal to some other unspecified larger number.
+
+The `where Name is not null` is there because `Name` can be `NULL` (see [NULL values: always add `where ... is not null`](#null-values-always-add-where--is-not-null)).
 
 Use the `min_` functions with `ORDER BY ... LIMIT`, not in a `WHERE` filter. A row that is farther
 away than the closest match found so far comes back as `current_min_distance + 1`, not its real
@@ -230,6 +257,7 @@ Example Usage:
 
     select Name, min_edit_dist_t(Name, "Vladimir Iosifovich Levenshtein", 6) as EditDist
          from Customers
+         where Name is not null
          order by EditDist, Name asc
          limit 1;
 
@@ -284,6 +312,7 @@ Example Usage:
 
     select Name, min_similarity_t(Name, "Vladimir Iosifovich Levenshtein", 0.75) as Similarity
          from Customers
+         where Name is not null
          order by Similarity desc, Name asc
          limit 1;
 
