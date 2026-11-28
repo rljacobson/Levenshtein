@@ -32,7 +32,7 @@ Algorithm renames
  - [ ] Use the CACHE STRING option for user configurable values in CMake.
  - [ ] Benchmark: make max edit distance configurable instead of hard coded.
  - [ ] One-off: make two strings configurable instead of hard coded.
- - [ ] Need to look at CMake files and decide how to clean them up a bit for linux and windows builds.
+ - [x] Need to look at CMake files and decide how to clean them up a bit for linux and windows builds. Done: the CMake files now build on Linux, macOS and Windows (Visual Studio), and all three are built and tested on every pull request.
  - [ ] Test our include/mysql-8-0-39, put all mysql source code version in the include, this removes the need to use host system for build, allows for cross compiler, would also allow other verisons to be built. EDIT: This is tricky. We'll always be chasing new versions, different platforms. Using the system header is probably the right thing to do.
  - [x] Policy for buffer exceeded is implemented in `prealgorithm.h`. The policy is selectable in CMakeLists.txt.
  - [ ] In description of optimizations, discuss the condition `start_j = std::max(1, i - (effective_max - minimum_within_row))` and `start_j = std::max(1, i - effective_max)`.
