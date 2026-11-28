@@ -101,6 +101,18 @@ target_include_directories(benchmark PRIVATE
 )
 
 
+# Tests that the similarity algorithms always return a similarity. Needs neither GoogleTest nor Boost.
+add_executable(similarity_tests
+        ${CMAKE_CURRENT_SOURCE_DIR}/similarity_tests.cpp
+        ../src/similarity_t.cpp
+        ../src/min_similarity_t.cpp
+)
+target_compile_definitions(similarity_tests PRIVATE
+        DAMLEV_BUFFER_SIZE=${DAMLEV_BUFFER_SIZE}
+)
+add_test(NAME similarity_tests COMMAND similarity_tests)
+
+
 add_executable(oneoff
         ${DAMLEV_SOURCES}
         ${CMAKE_CURRENT_SOURCE_DIR}/testoneoff.cpp
