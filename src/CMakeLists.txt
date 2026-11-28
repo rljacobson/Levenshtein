@@ -12,10 +12,10 @@ set(DAMLEV_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/min_edit_dist.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/min_edit_dist_t.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/min_similarity_t.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/postgres.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/similarity_t.cpp
 #        ${CMAKE_CURRENT_SOURCE_DIR}/edit_dist_t_2d.cpp # Only used for testing/debugging
 #        ${CMAKE_CURRENT_SOURCE_DIR}/noop.cpp           # Only used for testing/debugging
+#        postgres.cpp is not part of the library. Only the benchmark and compareoneoff use it.
 )
 # CMake is an abomination
 set(DAMLEV_SOURCES ${DAMLEV_SOURCES} PARENT_SCOPE)
