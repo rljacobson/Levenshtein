@@ -1,0 +1,60 @@
+# Builds the library the same way the Linux release files are built (Oracle Linux 8, glibc 2.28), then follows the
+# documentation against the official MySQL Docker images: installs it and registers the functions with the SQL in
+# doc/Building.md, runs every example in doc/Usage.md and checks the results, then updates and uninstalls it as
+# doc/Building.md says. See tests/server/check_documented_steps.sh. Runs on every pull request and every push to master.
+name: MySQL
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  mysql:
+    name: MySQL ${{ matrix.mysql }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        # 8.0 and 8.4 are long-term releases, 9.7 the newest 9.x and 26.10 the newest version.
+        mysql: ['8.0', '8.4', '9.7', '26.10']
+    defaults:
+      run:
+        shell: bash
+    env:
+      MYSQL_IMAGE: mysql:${{ matrix.mysql }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      # Same system and packages as the Linux jobs in release.yml, so this checks the file that gets released.
+      - name: Build the library in Oracle Linux 8
+        run: |
+          docker run --rm -v "$PWD":/w -w /w oraclelinux:8.10 bash -c '
+            set -euo pipefail
+            dnf install -y -q --enablerepo=ol8_codeready_builder \
+                gcc-c++ libstdc++-static make cmake git mysql-devel
+            cmake -S . -B build-ol8 -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+            cmake --build build-ol8 --target damlev --parallel
+            cp "$(find build-ol8 -name libdamlev.so | head -n 1)" /w/libdamlev.so'
+          ls -l libdamlev.so
+
+      - name: Start MySQL
+        run: |
+          docker run -d --name mysql -e MYSQL_ROOT_PASSWORD=root "$MYSQL_IMAGE"
+          for i in $(seq 1 90); do
+            if docker exec mysql mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          docker exec mysql mysql -h127.0.0.1 -uroot -proot -N -e 'SELECT VERSION()'
+
+      - name: Install, use, update and uninstall the library as the documentation says
+        run: tests/server/check_documented_steps.sh mysql mysql "$PWD/libdamlev.so"
+
+      - name: Show the MySQL log
+        if: always()
+        run: docker logs mysql 2>&1 | tail -n 50 || true
