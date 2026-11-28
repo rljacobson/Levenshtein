@@ -119,6 +119,19 @@ $ make install
  - You might need `sudo` for the installation step: `sudo ninja install` / `sudo make install`.
  - Use plain `ninja` (or `make`) instead of `ninja damlev` (respectively `make damlev`) to make all targets, which includes benchmarks, unit tests, and diagnostic code. Most users won't want this.
 
+#### Building on Windows
+
+With Visual Studio and MySQL installed, from a command prompt in the source directory:
+
+```
+> cmake -S . -B build
+> cmake --build build --config Release --target damlev
+> cmake --install build --config Release
+```
+
+ - This builds `libdamlev.dll` and copies it to the MySQL plugin directory. Run the install step from an Administrator prompt if MySQL is under `C:\Program Files`.
+ - There is no `mysql_config` on Windows, so CMake looks for MySQL in `C:\Program Files\MySQL\MySQL Server *`. If yours is somewhere else, pass `MYSQL_INCLUDE` and `MYSQL_PLUGIN_DIR` as shown below.
+
 #### Troubleshooting the build
 
 You can pass in `MYSQL_INCLUDE` and `MYSQL_PLUGIN_DIR` to tell CMake where to find `mysql.h` and where to install the plugin respectively. This is particularly helpful on Windows machines, which tend not to have `mysql_config` in the `PATH`:

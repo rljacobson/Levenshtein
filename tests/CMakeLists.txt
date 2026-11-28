@@ -119,7 +119,11 @@ target_compile_definitions(benchmark PRIVATE
         USE_GENERATED_WORDS # Comment this out to use words from WORDS_PATH
         EXCLUDE_PREPROCESSING_FROM_NOOP
 )
-target_compile_options(benchmark PRIVATE -O3 -ffast-math)
+if(MSVC)
+    target_compile_options(benchmark PRIVATE /fp:fast)
+else()
+    target_compile_options(benchmark PRIVATE -O3 -ffast-math)
+endif()
 target_include_directories(benchmark PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
 )

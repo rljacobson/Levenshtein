@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include <fstream>
+#include <cstdint>
 #include <sstream>
 #include <iomanip> // For output formatting
 #include <chrono>  // For precise timing
@@ -101,17 +102,17 @@ std::string remove_internal_control_chars(const std::string_view s) {
     return result;
 }
 
-void get_subsample(std::vector<std::string> &list, u_int64_t sample_size, std::vector<std::string> &sample_list){
+void get_subsample(std::vector<std::string> &list, uint64_t sample_size, std::vector<std::string> &sample_list){
     // std::random_device rd;
     // std::mt19937 gen(rd());
 
     if( sample_size > list.size()) {
         std::cout << "Wrong sample size. sample_size: " << sample_size << "   list.size: " << list.size() << std::endl;
     }
-    sample_size = std::min(sample_size, static_cast<u_int64_t>(list.size()));  // Prevent out-of-bounds access
+    sample_size = std::min(sample_size, static_cast<uint64_t>(list.size()));  // Prevent out-of-bounds access
 
     // sample_list.reserve(sample_size);
-    for(u_int64_t i=0; i < sample_size; i++){
+    for(uint64_t i=0; i < sample_size; i++){
         sample_list.push_back(list[i]);
     }
     // std::sample(
