@@ -94,11 +94,8 @@ int similarity_t_init(UDF_INIT *initid, UDF_ARGS *args, char *message) {
     //    1. Negative max distance provided
     //    2. Buffer size required is greater than available buffer allocated.
     // The policy for how to handle these cases is selectable in the CMakeLists.txt file.
-#if defined(RETURN_NULL_ON_BAD_MAX) || defined(RETURN_NULL_ON_BUFFER_EXCEEDED)
+    // A NULL third argument also gives a NULL result, so the result can always be NULL.
     initid->maybe_null = 1;
-#else
-    initid->maybe_null = 0;
-#endif
 
     return 0;
 }
@@ -109,7 +106,7 @@ void similarity_t_deinit(UDF_INIT *initid) {
 }
 
 [[maybe_unused]]
-double similarity_t(UDF_INIT *initid, UDF_ARGS *args, [[maybe_unused]] char *is_null, char *error) {
+double similarity_t(UDF_INIT *initid, UDF_ARGS *args, [[maybe_unused]] char *is_null, [[maybe_unused]] char *error) {
 
 #ifdef PRINT_DEBUG
     std::cout << "similarity_t" << "\n";
@@ -121,8 +118,8 @@ double similarity_t(UDF_INIT *initid, UDF_ARGS *args, [[maybe_unused]] char *is_
     // Fetch preallocated buffer. The only difference between min_similarity_t and similarity_t is that min_edit_dist_t also persists
     // the max and updates it right before the final return statement.
     int *buffer   = reinterpret_cast<int *>(initid->ptr);
-    // Retrieve the similarity and compute max.
-    double similarity = *(reinterpret_cast<double *>(args->args[2]));
+    // Retrieve the similarity and compute max. validate_similarity.h raises this to the third argument.
+    double similarity = 0.0;
 
 #include "validate_similarity.h"
 

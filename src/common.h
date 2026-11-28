@@ -6,7 +6,6 @@ Common definitions needed for every algorithm:
   - includes
   - macros
   - sanity limits on BUFFER_SIZE, DAMLEV_MAX_EDIT_DIST
-  - `set_error(..)` function
   - UDF_SIGNATURES macro
 
 */
@@ -56,12 +55,6 @@ constexpr int DAMLEV_MAX_EDIT_DIST = std::max(0, std::min(16384, DAMLEV_BUFFER_S
 #ifdef PRINT_DEBUG
 #include <iostream>
 #endif
-
-// Define set_error as an inline function
-inline
-void set_error(char *error, const char *message) {
-    strncpy(error, message, MYSQL_ERRMSG_SIZE);
-}
 
 /// Windows does not export a function from a DLL unless it is marked for export, and MySQL looks the UDF functions up
 /// by name. Without this, `CREATE FUNCTION` fails with "Can't find symbol ... in library".

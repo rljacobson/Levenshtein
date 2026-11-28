@@ -95,7 +95,11 @@ long long LEV_CALL(char *subject, size_t subject_len, char *query, size_t query_
     LEV_ARGS->args[2] = (char *)(&max);
 #endif
 
-    result = LEV_FUNCTION(LEV_INITID, LEV_ARGS, nullptr, LEV_MESSAGE);
+    // MySQL passes the row function a one-byte error flag and a one-byte NULL flag. The message
+    // buffer exists only in `_init`.
+    char error   = 0;
+    char is_null = 0;
+    result = LEV_FUNCTION(LEV_INITID, LEV_ARGS, &is_null, &error);
 
     return result;
 }

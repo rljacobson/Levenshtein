@@ -182,3 +182,20 @@ add_test(NAME transposition_tests COMMAND transposition_tests)
 # works.
 include(GoogleTest)
 gtest_discover_tests(unittest)
+
+
+# Tests for a bad or NULL third argument (limit or similarity threshold). Calls the row functions with a
+# one-byte error flag, as MySQL does. Needs neither GoogleTest nor Boost.
+add_executable(bad_argument_tests
+        ${CMAKE_CURRENT_SOURCE_DIR}/bad_argument_tests.cpp
+        ../src/bounded_edit_dist.cpp
+        ../src/bounded_edit_dist_t.cpp
+        ../src/min_edit_dist.cpp
+        ../src/min_edit_dist_t.cpp
+        ../src/similarity_t.cpp
+        ../src/min_similarity_t.cpp
+)
+target_compile_definitions(bad_argument_tests PRIVATE
+        DAMLEV_BUFFER_SIZE=${DAMLEV_BUFFER_SIZE}
+)
+add_test(NAME bad_argument_tests COMMAND bad_argument_tests)
