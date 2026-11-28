@@ -8,7 +8,11 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED YES)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Ofast -Wall -pedantic -Wextra")
+if(MSVC)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /W3")
+else()
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Ofast -Wall -pedantic -Wextra")
+endif()
 
 # Dynamic linking of shared libraries at runtime.
 add_definitions("-DHAVE_DLOPEN")
@@ -47,22 +51,41 @@ set(WORDS_FILE ${CMAKE_CURRENT_SOURCE_DIR}/tests/taxanames)
 
 
 # MySQL Include Directory
-if(NOT DEFINED MYSQL_INCLUDE)
+if(NOT MYSQL_INCLUDE)
     execute_process(COMMAND mysql_config --include
             OUTPUT_VARIABLE MYSQL_INCLUDE
             OUTPUT_STRIP_TRAILING_WHITESPACE)
 
-    # Fallback hail-Mary for Win64
-    if(WIN64 AND NOT DEFINED MYSQL_INCLUDE)
-        set(MYSQL_INCLUDE "-I C:/Program Files/MySQL/MySQL Server 8.0/include")
+    # Windows has no `mysql_config`. Look in the default install location and
+    # take the newest version found there.
+    if(WIN32 AND NOT MYSQL_INCLUDE)
+        file(GLOB MYSQL_INCLUDE_CANDIDATES "C:/Program Files/MySQL/MySQL Server */include")
+        if(MYSQL_INCLUDE_CANDIDATES)
+            list(SORT MYSQL_INCLUDE_CANDIDATES)
+            list(GET MYSQL_INCLUDE_CANDIDATES -1 MYSQL_INCLUDE)
+        endif()
     endif()
 endif()
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${MYSQL_INCLUDE}")
+# MYSQL_INCLUDE is either a directory or compiler flags as printed by
+# `mysql_config --include` ("-I/some/dir", possibly more than one).
+if(MYSQL_INCLUDE MATCHES "^-")
+    separate_arguments(MYSQL_INCLUDE_FLAGS NATIVE_COMMAND "${MYSQL_INCLUDE}")
+    foreach(MYSQL_INCLUDE_FLAG ${MYSQL_INCLUDE_FLAGS})
+        if(MYSQL_INCLUDE_FLAG MATCHES "^-I(.+)$")
+            include_directories("${CMAKE_MATCH_1}")
+        else()
+            add_compile_options("${MYSQL_INCLUDE_FLAG}")
+        endif()
+    endforeach()
+elseif(MYSQL_INCLUDE)
+    file(TO_CMAKE_PATH "${MYSQL_INCLUDE}" MYSQL_INCLUDE_DIR)
+    include_directories("${MYSQL_INCLUDE_DIR}")
+endif()
 message(STATUS "CXX_FLAGS: ${CMAKE_CXX_FLAGS}")
 
 # Determine MYSQL_PLUGIN_DIR using mysql_config
-if(NOT DEFINED MYSQL_PLUGIN_DIR)
+if(NOT MYSQL_PLUGIN_DIR)
     if(INSTALL_PLUGINDIR)
         set(MYSQL_PLUGIN_DIR ${INSTALL_PLUGINDIR})
     else()
@@ -72,23 +95,30 @@ if(NOT DEFINED MYSQL_PLUGIN_DIR)
                 OUTPUT_STRIP_TRAILING_WHITESPACE)
     endif()
 
-    # Fallback hail-Mary for Win64
-    if(WIN64 AND NOT DEFINED MYSQL_PLUGIN_DIR)
-        set(MYSQL_PLUGIN_DIR "C:\\Program Files\\MySQL\\MySQL Server 8.0\\lib\\plugin")
+    # Windows has no `mysql_config`. Look in the default install location.
+    if(WIN32 AND NOT MYSQL_PLUGIN_DIR)
+        file(GLOB MYSQL_PLUGIN_DIR_CANDIDATES "C:/Program Files/MySQL/MySQL Server */lib/plugin")
+        if(MYSQL_PLUGIN_DIR_CANDIDATES)
+            list(SORT MYSQL_PLUGIN_DIR_CANDIDATES)
+            list(GET MYSQL_PLUGIN_DIR_CANDIDATES -1 MYSQL_PLUGIN_DIR)
+        endif()
     endif()
+endif()
+if(MYSQL_PLUGIN_DIR)
+    file(TO_CMAKE_PATH "${MYSQL_PLUGIN_DIR}" MYSQL_PLUGIN_DIR)
 endif()
 
 
 # Report configured values.
 message(STATUS "Configured BUFFER_SIZE: ${BUFFER_SIZE}")
 
-if(DEFINED MYSQL_PLUGIN_DIR)
+if(MYSQL_PLUGIN_DIR)
     message(STATUS "Configured MYSQL_PLUGIN_DIR: ${MYSQL_PLUGIN_DIR}")
 else()
     message(STATUS "MYSQL_PLUGIN_DIR is not set; installation will likely fail.")
 endif()
 
-if(DEFINED MYSQL_INCLUDE)
+if(MYSQL_INCLUDE)
     message(STATUS "Configured MYSQL_INCLUDE: ${MYSQL_INCLUDE}")
 else()
     message(STATUS "MYSQL_INCLUDE is not set; building will likely fail.")
