@@ -186,6 +186,16 @@ CREATE FUNCTION similarity_t RETURNS REAL SONAME 'libdamlev.so';
 CREATE FUNCTION min_similarity_t RETURNS REAL SONAME 'libdamlev.so';
 ```
 
+## Updating to a new version
+
+MySQL keeps a library loaded for as long as any function from it is registered. If you replace the file and re-register the functions one at a time, MySQL goes on using the old library.
+
+To update:
+
+1. Drop **all** of the functions (see [Uninstallation](#uninstallation)).
+2. Replace the library file in the plugin directory.
+3. Register the functions again.
+
 # Uninstallation
 
 To uninstall, unregister the UDF functions from within MySQL and delete the binary plugin.

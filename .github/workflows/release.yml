@@ -27,8 +27,11 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    outputs:
+      release_id: ${{ steps.create.outputs.release_id }}
     steps:
       - name: Create the draft release
+        id: create
         run: |
           cat > notes.md <<EOF
           Prebuilt \`libdamlev\` for MySQL.
@@ -42,23 +45,36 @@ jobs:
 
           Unpack the file for your platform, copy the library in it to your MySQL plugin directory, and register the functions as described in [Building.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/doc/Building.md#register-the-plugin-with-mysql).
 
+          **MySQL versions.** MySQL 8.0 or newer. The files are not built for MariaDB.
+
+          **Linux.** The files need glibc 2.28 or newer: RHEL 8, Oracle Linux 8, Debian 10, Ubuntu 20.04, anything newer, and the official MySQL Docker images.
+
+          If your system is not covered, [build the library on it](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/doc/Building.md#building-from-source). That takes a few minutes and gives you a library that matches your MySQL exactly.
+
           Each archive has a \`BUILD-INFO.txt\` that says which compiler built it and which MySQL version it was built against and loaded into as a check. Each file has a \`.sha256\` checksum next to it.
           EOF
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$TAG" --notes-file notes.md
+          # The build jobs upload with this id. A draft release cannot be looked up by its tag.
+          id=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)
+          test -n "$id"
+          echo "release_id=$id" >> "$GITHUB_OUTPUT"
 
   build:
     name: ${{ matrix.name }}
     needs: draft
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     permissions:
       contents: write
     strategy:
       fail-fast: false
       matrix:
         include:
-          # The oldest Ubuntu runner, so that the library loads on older systems.
-          - { name: linux-x64,       os: ubuntu-22.04,     lib: libdamlev.so }
-          - { name: linux-arm64,     os: ubuntu-22.04-arm, lib: libdamlev.so }
+          # The Linux builds run in an Oracle Linux 8 container. A library only loads on systems whose
+          # glibc is at least as new as the one it was built with, and Oracle Linux 8 has glibc 2.28,
+          # the same as the official MySQL 8.0 Docker images.
+          - { name: linux-x64,       os: ubuntu-24.04,     lib: libdamlev.so, container: 'oraclelinux:8.10' }
+          - { name: linux-arm64,     os: ubuntu-24.04-arm, lib: libdamlev.so, container: 'oraclelinux:8.10' }
           - { name: macos-universal, os: macos-latest,     lib: libdamlev.dylib }
           - { name: windows-x64,     os: windows-latest,   lib: libdamlev.dll }
     defaults:
@@ -67,23 +83,22 @@ jobs:
     env:
       LIB: ${{ matrix.lib }}
       PKG: libdamlev-${{ github.ref_name }}-${{ matrix.name }}
+      RELEASE_ID: ${{ needs.draft.outputs.release_id }}
     steps:
-      - name: Get the source
-        run: |
-          git clone --quiet --depth 1 --branch "$TAG" "https://github.com/$GITHUB_REPOSITORY" src
-          git -C src log -1 --oneline
-          # A path that both the shell and native Windows programs understand.
-          echo "W=$(pwd -W 2>/dev/null || pwd)" >> "$GITHUB_ENV"
-
-      - name: Install MySQL (Linux)
+      - name: Install the compiler and MySQL (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake g++ make git libmysqlclient-dev mysql-server
-          # The check below runs its own server from this directory, which the
-          # AppArmor profile for mysqld would not allow.
-          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mysqld 2>/dev/null || true
+          # libstdc++-static is in the CodeReady Builder repository.
+          dnf install -y -q --enablerepo=ol8_codeready_builder \
+              gcc-c++ libstdc++-static make cmake git tar gzip binutils mysql-devel mysql-server
+          # Oracle Linux keeps mysqld outside the PATH, and gives the file a capability that stops it
+          # from starting in a container. Replacing the file with a copy of itself drops the capability.
+          cp /usr/libexec/mysqld /tmp/mysqld
+          mv -f /tmp/mysqld /usr/libexec/mysqld
+          ln -sf /usr/libexec/mysqld /usr/bin/mysqld
           echo "MYSQL_BIN=" >> "$GITHUB_ENV"
+          # The container runs as root, and mysqld refuses to do that unless told to.
+          echo "MYSQLD_USER=--user=root" >> "$GITHUB_ENV"
 
       - name: Install MySQL (macOS)
         if: runner.os == 'macOS'
@@ -96,6 +111,13 @@ jobs:
         run: |
           home="$(ls -d "/c/Program Files/MySQL/MySQL Server "* | sort | tail -n 1)"
           echo "MYSQL_BIN=$home/bin/" >> "$GITHUB_ENV"
+
+      - name: Get the source
+        run: |
+          git clone --quiet --depth 1 --branch "$TAG" "https://github.com/$GITHUB_REPOSITORY" src
+          git -C src log -1 --oneline
+          # A path that both the shell and native Windows programs understand.
+          echo "W=$(pwd -W 2>/dev/null || pwd)" >> "$GITHUB_ENV"
 
       - name: Configure
         run: |
@@ -126,7 +148,12 @@ jobs:
           case "$RUNNER_OS" in
             Linux)
               ldd "plugin/$LIB"
-              if ldd "plugin/$LIB" | grep -q "libstdc++"; then echo "libstdc++ is not linked in"; exit 1; fi ;;
+              if ldd "plugin/$LIB" | grep -q "libstdc++"; then echo "libstdc++ is not linked in"; exit 1; fi
+              # The newest glibc version that any symbol in the library asks for.
+              needs=$(objdump -T "plugin/$LIB" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -V | tail -n 1)
+              echo "needs glibc $needs"
+              echo "GLIBC_NEEDED=$needs" >> "$GITHUB_ENV"
+              if [ "$(printf '%s\n' "$needs" 2.28 | sort -V | tail -n 1)" != 2.28 ]; then echo "the library needs a glibc newer than 2.28"; exit 1; fi ;;
             macOS)
               lipo -archs "plugin/$LIB"
               otool -L "plugin/$LIB"
@@ -139,8 +166,8 @@ jobs:
       - name: Load the library into MySQL
         run: |
           "${MYSQL_BIN}mysqld" --version
-          "${MYSQL_BIN}mysqld" --no-defaults --initialize-insecure "--datadir=$W/data"
-          "${MYSQL_BIN}mysqld" --no-defaults "--datadir=$W/data" "--plugin-dir=$W/plugin" \
+          "${MYSQL_BIN}mysqld" --no-defaults ${MYSQLD_USER:-} --initialize-insecure "--datadir=$W/data"
+          "${MYSQL_BIN}mysqld" --no-defaults ${MYSQLD_USER:-} "--datadir=$W/data" "--plugin-dir=$W/plugin" \
               --port=3307 --bind-address=127.0.0.1 "--socket=$W/mysql.sock" --mysqlx=OFF --secure-file-priv= \
               > mysqld.log 2>&1 &
           client=(--no-defaults -uroot --protocol=tcp --host=127.0.0.1 --port=3307)
@@ -186,6 +213,7 @@ jobs:
             echo "compiler: $(sed -n 's/^set(CMAKE_CXX_COMPILER_ID "\(.*\)")/\1/p; s/^set(CMAKE_CXX_COMPILER_VERSION "\(.*\)")/\1/p' build/CMakeFiles/*/CMakeCXXCompiler.cmake | tr '\n' ' ')"
             echo "MySQL:    $("${MYSQL_BIN}mysqld" --version | tr -d '\r')"
             echo "Built against the headers of that MySQL version and loaded into it as a check."
+            if [ -n "${GLIBC_NEEDED:-}" ]; then echo "glibc:    needs $GLIBC_NEEDED or newer (built on ${{ matrix.container }})"; fi
           } > "$PKG/BUILD-INFO.txt"
           cat "$PKG/BUILD-INFO.txt"
           if [ "$RUNNER_OS" = Windows ]; then
@@ -200,7 +228,15 @@ jobs:
           echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
 
       - name: Attach to the draft release
-        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "$ARCHIVE" "$ARCHIVE.sha256"
+        run: |
+          # curl, not gh, because the Linux container does not have gh.
+          for file in "$ARCHIVE" "$ARCHIVE.sha256"; do
+            curl --fail --silent --show-error --output /dev/null -X POST \
+                -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                -H "Content-Type: application/octet-stream" --data-binary "@$file" \
+                "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$file"
+            echo "uploaded $file"
+          done
 
   publish:
     name: Publish the release

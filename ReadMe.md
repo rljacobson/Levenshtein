@@ -39,9 +39,17 @@ The most interesting feature of this library is a variant optimized for finding 
 | macOS, Apple Silicon and Intel | `libdamlev-VERSION-macos-universal.tar.gz` |
 | Windows, x86-64 | `libdamlev-VERSION-windows-x64.zip` |
 
+What the prebuilt files work with:
+
+- **MySQL 8.0 or newer.** One file serves every version, because MySQL's interface for loadable functions is the same in all of them. Before a release is published, the Linux files are loaded into MySQL 8.0, the Windows file into 8.4 and the macOS file into the current Homebrew version.
+- **Linux:** glibc 2.28 or newer. That is RHEL 8, Oracle Linux 8, Debian 10, Ubuntu 20.04, anything newer, and the official MySQL Docker images.
+- **macOS:** 11 or newer.
+- **Windows:** 64-bit. The Visual C++ runtime does not need to be installed.
+- **Not MariaDB.** The files are not built or checked against it.
+
 Every file is built by the [Release workflow](.github/workflows/release.yml), which also loads the library into MySQL and calls the functions before the release is published.
 
-**Or build it yourself.** See [Building from source](doc/Building.md#building-from-source). There are also instructions for [Docker](doc/Building.md#building-from-docker) and for [Windows](doc/Building.md#building-on-windows).
+**Or build it yourself.** If your system is not in the list above, or you simply prefer a library built on the machine that runs it, see [Building from source](doc/Building.md#building-from-source). It takes a few minutes and the result matches your MySQL and your system exactly. There are also instructions for [Docker](doc/Building.md#building-from-docker) and for [Windows](doc/Building.md#building-on-windows).
 
 Either way, copy the library to your MySQL plugin directory and [register the functions](doc/Building.md#register-the-plugin-with-mysql).
 
