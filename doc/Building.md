@@ -22,7 +22,7 @@ You can set the following options on the CMake command line, for example `cmake 
 
 | Option | Description                                                                                                                | Values (Default) |
 |:-----:|:---------------------------------------------------------------------------------------------------------------------------|:-----|
-| `BUFFER_SIZE` | Size of allocated buffer. This effectively limits the size of the strings you are able to compare. (See note below.)       | unsigned long long number of bytes (`4096ull`, which is 4KB) |
+| `BUFFER_SIZE` | Size of allocated buffer. This effectively limits the size of the strings you are able to compare. (See note below.)       | Number of `int`s, at most 16384 (`4096`, which is 16KB) |
 | `BUFFER_EXCEEDED_POLICY` | Policy for handling strings that require a buffer size greater than the allocated buffer. (See note below.)                | `TRUNCATE_ON_BUFFER_EXCEEDED` (default)<br>`RETURN_ZERO_ON_BUFFER_EXCEEDED`<br>`RETURN_NULL_ON_BUFFER_EXCEEDED` |
 | `BAD_MAX_POLICY` | The behavior if the user provides a negative maximum edit distance.                                                        | `RETURN_ZERO_ON_BAD_MAX` (default)<br>`RETURN_NULL_ON_BAD_MAX` |
 
@@ -89,6 +89,14 @@ $ make install
 
  - This will build the shared library `libdamlev.so` (`.dll` on Windows, `.dylib` on macOS).
  - You might need `sudo` for the installation step: `sudo ninja install` / `sudo make install`.
+ - The install step copies the library to the directory that `mysql_config --plugindir` reports. **Check that it is
+   the directory your server loads plugins from**, which the server itself reports with `SELECT @@plugin_dir;`. On
+   MariaDB they usually differ: on Debian and Ubuntu, `mysql_config` (from `libmariadb-dev-compat`) reports the
+   client library's plugin directory, such as `/usr/lib/x86_64-linux-gnu/libmariadb3/plugin`, while the server
+   loads from `/usr/lib/mysql/plugin`. If they differ, give CMake the server's directory:
+   `cmake .. -DMYSQL_PLUGIN_DIR=/usr/lib/mysql/plugin`.
+ - The install step builds every target first, including the tests, so it downloads GoogleTest and needs `git` and
+   a network connection.
  - Use plain `ninja` (or `make`) instead of `ninja damlev` (respectively `make damlev`) to make all targets, which includes benchmarks, unit tests, and diagnostic code. Most users won't want this.
 
 #### Building on Windows
@@ -129,12 +137,15 @@ installation. If you have built the library from source, installation is done au
 $ ninja install # or make install
 ```
 
-If you have downloaded a prebuilt binary, you will need to put it in your MySQL `plugins` directory. You can query MySQL for 
-that directory with the command:
+If you have downloaded a prebuilt binary, you will need to put it in your MySQL `plugins` directory. Ask the server
+for that directory; this works for MySQL and MariaDB on every system:
 
-```bash
-$ mysql_config --plugindir
+```sql
+SELECT @@plugin_dir;
 ```
+
+`mysql_config --plugindir` also prints a directory, but on MariaDB it is often the client library's, not the
+server's (see the notes under [Building from source](#building-from-source)).
 
 ## Register the plugin with MySQL
 
@@ -197,9 +208,8 @@ Now remove the library file from the `plugins` directory:
 $ rm /path/to/plugin/dir/libdamlev.so
 ```
 
-You can ask MySQL for the plugin directory:
+You can ask the server for the plugin directory:
 
-```bash
-$ mysql_config --plugindir
-# /path/to/directory/
+```sql
+SELECT @@plugin_dir;
 ```

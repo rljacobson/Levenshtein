@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Follows the documentation against a running MySQL or MariaDB server in a Docker container:
+# Follows the documentation against a running MySQL or MariaDB server:
 #
-#   1. Install: copy the library into the server's plugin directory and run the CREATE FUNCTION statements
-#      from doc/Building.md.
+#   1. Install: put the library into the server's plugin directory (or check that `make install` put it there) and
+#      run the CREATE FUNCTION statements from doc/Building.md.
 #   2. Call every function on known inputs.
 #   3. Run every example query from doc/Usage.md on a test table and check that it returns what the text
 #      under it promises.
@@ -14,21 +14,57 @@
 #
 # The SQL comes from the documentation itself, so a change to the documentation is tested too.
 #
-# usage: tests/server/check_documented_steps.sh CONTAINER CLIENT LIBRARY
-#   CONTAINER  name of the running server container (root password "root")
-#   CLIENT     command-line client in the container: mysql or mariadb
-#   LIBRARY    path on this machine to the libdamlev.so to install
+# usage:
+#   tests/server/check_documented_steps.sh CONTAINER CLIENT LIBRARY
+#       A server in a Docker container, root password "root". CLIENT is the command-line client in the container
+#       (mysql or mariadb), and LIBRARY the path on this machine to the library to copy into it.
+#   tests/server/check_documented_steps.sh --local LIBRARY [--installed] -- CLIENT_COMMAND...
+#       A server on this machine. CLIENT_COMMAND runs the command-line client as root, for example
+#       `mysql --no-defaults -uroot --protocol=tcp --host=127.0.0.1 --port=3307`. LIBRARY is the library file:
+#       libdamlev.so, libdamlev.dylib or libdamlev.dll. With --installed, the build's install step has already put
+#       LIBRARY in the plugin directory, and the script checks that it is there instead of copying it. Set SUDO=sudo
+#       if writing to the plugin directory needs it.
 set -euo pipefail
 
-container=$1
-client=$2
-library=$3
 root=$(cd "$(dirname "$0")/../.." && pwd)
 building="$root/doc/Building.md"
 usage="$root/doc/Usage.md"
+installed=no
+if [ "${1:-}" = --local ]; then
+    mode=local
+    library=$2
+    shift 2
+    if [ "${1:-}" = --installed ]; then installed=yes; shift; fi
+    [ "${1:-}" = -- ] || { echo "usage: $0 --local LIBRARY [--installed] -- CLIENT_COMMAND..."; exit 2; }
+    shift
+    client_command=("$@")
+    sql() { "${client_command[@]}" -N -B "$@" | tr -d '\r'; }
+    # A path from the server, which on Windows looks like C:\Program Files\..., as this shell needs it.
+    local_path() { if command -v cygpath >/dev/null; then cygpath -u "$1"; else printf '%s\n' "$1"; fi; }
+    put_file() { ${SUDO:-} cp "$1" "$(local_path "$2")"; }
+    remove_file() { ${SUDO:-} rm "$(local_path "$1")"; }
+    file_exists() { [ -f "$(local_path "$1")" ]; }
+else
+    mode=docker
+    container=$1
+    client=$2
+    library=$3
+    # TCP, not the socket: the images run a temporary socket-only server during first-time setup.
+    sql() { docker exec -i "$container" "$client" -h127.0.0.1 -uroot -proot -N -B "$@"; }
+    put_file() { docker cp "$1" "$container:$2"; }
+    remove_file() { docker exec "$container" rm "$1"; }
+    file_exists() { docker exec "$container" test -f "$1"; }
+fi
+# The documentation registers libdamlev.so and says to use .dll on Windows and .dylib on macOS.
+lib=$(basename "$library")
+case "$lib" in
+    libdamlev.so | libdamlev.dylib | libdamlev.dll) ;;
+    *) echo "LIBRARY must be named libdamlev.so, libdamlev.dylib or libdamlev.dll, not $lib"; exit 2 ;;
+esac
+# A copy of the library, for the update step, which deletes the installed file.
+spare=$(mktemp -d)/$lib
+cp "$library" "$spare"
 
-# TCP, not the socket: the images run a temporary socket-only server during first-time setup.
-sql() { docker exec -i "$container" "$client" -h127.0.0.1 -uroot -proot -N -B "$@"; }
 fail() { echo "FAIL: $*"; exit 1; }
 step() { echo; echo "== $*"; }
 
@@ -48,21 +84,33 @@ check() {
     echo "ok: $1"
 }
 
-# The Nth ```sql block of doc/Building.md.
-sql_block() { awk -v n="$1" '/^```sql/ { c++; if (c == n) { p = 1; next } } p && /^```/ { exit } p' "$building"; }
-register=$(sql_block 1)
-unregister=$(sql_block 2)
+# The first ```sql block of doc/Building.md that contains TEXT.
+sql_block() {
+    awk -v text="$1" '/^```sql/ { p = 1; block = ""; next } p && /^```/ { if (index(block, text)) { printf "%s", block; exit } p = 0; next } p { block = block $0 "\n" }' "$building"
+}
+register=$(sql_block 'CREATE FUNCTION')
+unregister=$(sql_block 'DROP FUNCTION')
 [ "$(grep -c '^CREATE FUNCTION .* SONAME .libdamlev\.so.;$' <<<"$register")" = 8 ] \
-    || fail "the first sql block in doc/Building.md should be the 8 CREATE FUNCTION statements"
+    || fail "the CREATE FUNCTION block in doc/Building.md should have all 8 functions"
 [ "$(grep -c '^DROP FUNCTION [a-z_]*;$' <<<"$unregister")" = 8 ] \
-    || fail "the second sql block in doc/Building.md should be the 8 DROP FUNCTION statements"
+    || fail "the DROP FUNCTION block in doc/Building.md should have all 8 functions"
+register=${register//libdamlev.so/$lib}
 
-plugin_dir=$(sql -e 'SELECT @@plugin_dir')
-plugin_dir=${plugin_dir%/}
-registered() { sql -e "SELECT COUNT(*) FROM mysql.func WHERE dl = 'libdamlev.so'"; }
+# doc/Building.md says to ask the server for its plugin directory this way.
+grep -qx 'SELECT @@plugin_dir;' "$building" || fail "doc/Building.md no longer shows SELECT @@plugin_dir;"
+plugin_dir=$(sql -e 'SELECT @@plugin_dir;')
+plugin_dir=${plugin_dir%[/\\]}
+registered() { sql -e "SELECT COUNT(*) FROM mysql.func WHERE dl = '$lib'"; }
 
-step "Install: copy the library to $plugin_dir and register the functions as doc/Building.md shows"
-docker cp "$library" "$container:$plugin_dir/libdamlev.so"
+if [ "$installed" = yes ]; then
+    step "Install: check that the build's install step put $lib in the server's plugin directory, $plugin_dir"
+    file_exists "$plugin_dir/$lib" || fail "$lib is not in the plugin directory $plugin_dir"
+    echo "ok: $lib is in $plugin_dir"
+    step "Register the functions as doc/Building.md shows"
+else
+    step "Install: copy the library to $plugin_dir and register the functions as doc/Building.md shows"
+    put_file "$library" "$plugin_dir/$lib"
+fi
 sql <<<"$register"
 [ "$(registered)" = 8 ] || fail "expected 8 functions in mysql.func, found $(registered)"
 echo "ok: 8 functions registered"
@@ -199,9 +247,9 @@ check "#42 an empty string respects the limit" \
 check "#42 an empty string without a limit" "SELECT edit_dist('','abc'), edit_dist_t('abc','')" "$(printf '3\t3')"
 
 # #43: postgres() was compiled into the library by accident.
-if sql -e "CREATE FUNCTION postgres RETURNS INTEGER SONAME 'libdamlev.so'" >/dev/null 2>&1; then
+if sql -e "CREATE FUNCTION postgres RETURNS INTEGER SONAME '$lib'" >/dev/null 2>&1; then
     sql -e "DROP FUNCTION postgres" >/dev/null 2>&1 || true
-    fail "#43: postgres() can be registered from libdamlev.so"
+    fail "#43: postgres() can be registered from $lib"
 fi
 echo "ok: #43 postgres() is not in the library"
 
@@ -215,8 +263,8 @@ check "a <= filter drops NULL rows" "SELECT COUNT(*) FROM damlev_docs.words WHER
 step "Update, as \"Updating to a new version\" in doc/Building.md says"
 sql <<<"$unregister"
 [ "$(registered)" = 0 ] || fail "expected no functions after dropping them, found $(registered)"
-docker exec "$container" rm "$plugin_dir/libdamlev.so"
-docker cp "$library" "$container:$plugin_dir/libdamlev.so"
+remove_file "$plugin_dir/$lib"
+put_file "$spare" "$plugin_dir/$lib"
 sql <<<"$register"
 [ "$(registered)" = 8 ] || fail "expected 8 functions after registering them again, found $(registered)"
 echo "ok: dropped, replaced and registered again"
@@ -225,10 +273,10 @@ check_functions
 step "Uninstall, as doc/Building.md says"
 sql <<<"$unregister"
 [ "$(registered)" = 0 ] || fail "expected no functions after uninstalling, found $(registered)"
-docker exec "$container" rm "$plugin_dir/libdamlev.so"
+remove_file "$plugin_dir/$lib"
 if sql -e "SELECT edit_dist('a','b')" >/dev/null 2>&1; then fail "edit_dist still works after uninstalling"; fi
 echo "ok: the functions are gone"
-if sql -e "CREATE FUNCTION edit_dist RETURNS INTEGER SONAME 'libdamlev.so'" >/dev/null 2>&1; then
+if sql -e "CREATE FUNCTION edit_dist RETURNS INTEGER SONAME '$lib'" >/dev/null 2>&1; then
     fail "the library can still be loaded after its file was removed"
 fi
 echo "ok: the library file is gone"

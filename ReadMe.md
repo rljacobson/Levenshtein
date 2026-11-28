@@ -5,6 +5,7 @@
 [![macOS](https://github.com/rljacobson/Levenshtein/actions/workflows/macos.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/macos.yml)
 [![MySQL](https://github.com/rljacobson/Levenshtein/actions/workflows/mysql.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/mysql.yml)
 [![MariaDB](https://github.com/rljacobson/Levenshtein/actions/workflows/mariadb.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/mariadb.yml)
+[![From source](https://github.com/rljacobson/Levenshtein/actions/workflows/from-source.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/from-source.yml)
 [![Tested on MySQL 8.0, 8.4, 9.7 and 26.10](https://img.shields.io/badge/MySQL-8.0%20%7C%208.4%20%7C%209.7%20%7C%2026.10-4479A1?logo=mysql&logoColor=white)](https://github.com/rljacobson/Levenshtein/actions/workflows/mysql.yml)
 [![Tested on MariaDB 10.11, 11.4 and 11.8](https://img.shields.io/badge/MariaDB-10.11%20%7C%2011.4%20%7C%2011.8-003545?logo=mariadb&logoColor=white)](https://github.com/rljacobson/Levenshtein/actions/workflows/mariadb.yml)
 [![Latest release](https://img.shields.io/github/v/release/rljacobson/Levenshtein)](https://github.com/rljacobson/Levenshtein/releases/latest)
@@ -124,6 +125,8 @@ The library is built and its tests are run on every pull request and on every ch
 | MariaDB | MariaDB 10.11, 11.4 and 11.8 (official Docker images), each on x86-64 and ARM64 | GCC 8 (Oracle Linux 8, as for the release files) |
 
 On MySQL and MariaDB the tests follow the documentation step by step: they install the library and register the functions with the SQL in [Building and Installing](doc/Building.md), run every example in [Usage](doc/Usage.md) and check its result, then update and uninstall the library as the documentation says.
+
+The build-from-source instructions are tested the same way: the commands in [Building and Installing](doc/Building.md) are run exactly as written with `make` and with `ninja` on Ubuntu 24.04 and 22.04 and Oracle Linux 9 (MySQL), Debian 12 (MariaDB) and macOS (Homebrew MySQL), and with Visual Studio on Windows, and the installed library is then checked against that system's own server. Docker Compose and every CMake option are also built and checked.
 
 The badges at the top of this page show the current result for each system.
 
