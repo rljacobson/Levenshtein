@@ -108,6 +108,7 @@ add_executable(benchmark
         ${CMAKE_CURRENT_SOURCE_DIR}/benchmark.cpp
         ${DAMLEV_SOURCES}
         ../src/noop.cpp
+        ../src/postgres.cpp
         print_matrix.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/edit_operations.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/metrics.cpp
