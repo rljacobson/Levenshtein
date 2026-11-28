@@ -18,9 +18,9 @@ row of the query.
     }
     {
         const double user_similarity = *(reinterpret_cast<double *>(args->args[2]));
-        // Check the argument itself, before it is combined with `similarity`. Written this way so that
-        // NaN is rejected too.
-        if (!(user_similarity >= 0.0 && user_similarity <= 1.0)) {
+        // Check the argument itself, before it is combined with `similarity`. NaN and infinity are
+        // rejected too, even under -Ofast (see `is_in_unit_interval` in common.h).
+        if (!is_in_unit_interval(user_similarity)) {
             // We can either return 0 or return null if given a bad similarity. This policy is configurable
             // in CMakeLists.txt.
 #ifndef RETURN_ZERO_ON_BAD_MAX
