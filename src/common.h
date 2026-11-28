@@ -23,6 +23,7 @@ Common definitions needed for every algorithm:
 #include <numeric>
 #include <limits>
 #include <climits>
+#include <cstdint>
 #include <mysql.h>
 
 #ifdef CAPTURE_METRICS
@@ -51,6 +52,19 @@ Common definitions needed for every algorithm:
 #define DAMLEV_BUFFER_SIZE 4096
 #endif
 constexpr int DAMLEV_MAX_EDIT_DIST = std::max(0, std::min(16384, DAMLEV_BUFFER_SIZE));
+
+/// True if `value` is a number in the interval [0.0, 1.0]. The library is built with `-Ofast`, which lets the
+/// compiler assume that NaN and infinity never occur and drop a plain comparison that would reject them, so
+/// they are recognised from the bits instead: an all-ones exponent means NaN or infinity.
+inline bool is_in_unit_interval(double value) {
+    std::uint64_t bits;
+    std::memcpy(&bits, &value, sizeof bits);
+    constexpr std::uint64_t exponent_mask = 0x7ff0000000000000ULL;
+    if ((bits & exponent_mask) == exponent_mask) {
+        return false;
+    }
+    return value >= 0.0 && value <= 1.0;
+}
 
 #ifdef PRINT_DEBUG
 #include <iostream>
