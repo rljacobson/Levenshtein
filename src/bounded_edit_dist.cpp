@@ -13,12 +13,12 @@ Syntax:
 `String2`:  A string constant or column to be compared to `String1`.
 `PosInt`:   A positive integer. If the distance between `String1` and
             `String2` is greater than `PosInt`, `bounded_edit_dist()` will stop its
-            computation at `PosInt` and return `PosInt`. Make `PosInt` as
+            computation at `PosInt` and return `PosInt + 1`. Make `PosInt` as
             small as you can to improve speed and efficiency. For example,
-            if you put `where bounded_edit_dist(...) < k` in a `where`-clause, make
+            if you put `where bounded_edit_dist(...) <= k` in a `where`-clause, make
             `PosInt` be `k`.
 
-Returns: Either an integer equal to the edit distance between `String1` and `String2` or `k`,
+Returns: Either an integer equal to the edit distance between `String1` and `String2` or `PosInt + 1`,
 whichever is smaller.
 
 Example Usage:
@@ -44,7 +44,7 @@ constexpr const char
         BOUNDED_EDIT_DIST_ARG_NUM_ERROR[] = "Wrong number of arguments. bounded_edit_dist() requires three arguments:\n"
                                     "\t1. A string\n"
                                     "\t2. A string\n"
-                                    "\t3. A maximum distance (0 <= int < ${DAMLEV_MAX_EDIT_DIST}).";
+                                    "\t3. A maximum distance (an integer >= 0; larger values are capped at the maximum supported distance).";
 constexpr const auto BOUNDED_EDIT_DIST_ARG_NUM_ERROR_LEN = std::size(BOUNDED_EDIT_DIST_ARG_NUM_ERROR) + 1;
 constexpr const char BOUNDED_EDIT_DIST_MEM_ERROR[] = "Failed to allocate memory for bounded_edit_dist"
                                              " function.";
@@ -53,7 +53,7 @@ constexpr const char
         BOUNDED_EDIT_DIST_ARG_TYPE_ERROR[] = "Arguments have wrong type. bounded_edit_dist() requires three arguments:\n"
                                      "\t1. A string\n"
                                      "\t2. A string\n"
-                                     "\t3. A maximum distance (0 <= int < ${DAMLEV_MAX_EDIT_DIST}).";
+                                     "\t3. A maximum distance (an integer >= 0; larger values are capped at the maximum supported distance).";
 constexpr const auto BOUNDED_EDIT_DIST_ARG_TYPE_ERROR_LEN = std::size(BOUNDED_EDIT_DIST_ARG_TYPE_ERROR) + 1;
 
 

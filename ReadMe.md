@@ -66,7 +66,7 @@ This UDF provides several different functions for different use cases.
 | `min_edit_dist(string1, string2, cutoff)`       | Remembers the smallest edit distance seen so far during the query and uses it as a cutoff during the computation. |
 | `min_edit_dist_t(string1, string2, cutoff)`     | Same as `min_edit_dist` but allows transpositions.           |
 | `similarity_t(string1, string2, cutoff)`        | Computes a _normalized_ Damerau-Levenshtein percent **_similarity_** between two strings. |
-| `min_similarity_t(string1, string2, cutoff)`    | Same as `similarity_t`, but remembers the smallest edit distance seen so far during the query and uses it as a cutoff during the computation. |
+| `min_similarity_t(string1, string2, cutoff)`    | Same as `similarity_t`, but remembers the largest similarity seen so far during the query and uses it as a cutoff during the computation. |
 
 - The suffix `_t` stands for *transpositions* and indicates the function counts swapping two adjacent characters as an edit (Damerau-Levenshtein edit distance).
 - The prefix `bounded_` allows the algorithm to stop computing if it can prove the cutoff will be exceeded. This provides a *significant* performance improvement over the unbounded version, especially if you can give it a very small `cutoff`.
@@ -78,12 +78,14 @@ This UDF provides several different functions for different use cases.
 
 ## Limitations
 
-* This implementation assumes characters are represented as 8 bit `char`'s on your platform. If you are using UTF-8 codepoints above 255 (i.e. outside of UCS-2), this function will not
-  compute the correct edit distance between your strings.
+* This implementation compares strings byte by byte. In UTF-8, every character outside of ASCII (any character whose
+  code is 128 or above) takes more than one byte, so changing it counts as more than one edit: `edit_dist('é', 'e')` is 2.
 * This function is case sensitive. If you need case insensitivity, you need to either compose this
   function with `LOWER`/`TOLOWER`, or adapt the code.
-* By default, `BUFFER_SIZE` has a default maximum of 4096 bytes. You can configure this maximum by changing
-  `BUFFER_SIZE` in `CMakeLists.txt`. See the Configuration section below for more details.
+* By default, `BUFFER_SIZE` is 4096 (`int`s, not bytes), which limits strings to 4095 bytes, or 2047 for the `_t`
+  functions. You can configure this maximum by changing `BUFFER_SIZE` when you build the library. With the default
+  policy, longer strings are truncated, so two long strings that differ only after that length return 0 (or a similarity
+  of 1.0), as if they were identical. See [Configuration](doc/Building.md#configuration) for more details.
 
 Any one of these limitations would be a good for a contributor to solve. Make a pull
 request!
@@ -93,11 +95,10 @@ request!
 |                                                              |                                                              |
 | :----------------------------------------------------------- | :----------------------------------------------------------- |
 | [Detailed Function Usage](doc/Usage.md)                      | Detailed documentation for each function with examples       |
-| [Common Optimizations For Computing<br>Levenshtein Edit Distance](doc/OptimizingEditDistance) | An article describing a variety of optimizations used in this and other libraries |
+| [Common Optimizations For Computing<br>Levenshtein Edit Distance](doc/OptimizatingEditDistance.md) | An article describing a variety of optimizations used in this and other libraries |
 | [Building and Installing](doc/Building.md)                   | How to compile and install the library on your system        |
-| [Testing and Benchmarking](doc/Testing)                      | How to use the testing and benchmarking tools                |
+| [Testing and Benchmarking](doc/Testing.md)                   | How to use the testing and benchmarking tools                |
 | [Some benchmark results](doc/Benchmarks.md)                  | A comparison between the different functions in this library and to a couple of other libraries |
-| [Contributing](doc/Contributing.md)                          | Some notes for anyone wishing to contribute to this library  |
 | [Notes](doc/Notes.md)                                        | Developer notes - a dumping ground for To-Do's and bits of information that doesn't belong anywhere else |
 | [License](License.txt)                                       | The MIT license                                              |
 

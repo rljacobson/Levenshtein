@@ -1,6 +1,6 @@
 # Benchmarks
 
-For purposes of comparison, in addition to the algorithms of this library, we include an "algorithm" called `noop`, which immediately returns without doing anything, and `postgres`. The implementation of Levenshtein edit distance in PostgreSQL is known for being very fast and efficient. It uses a two row banded algorithm (see [Optimizing Edit Distance](OptimizingEditDistance.md)). The `postgres` algorithm is the code from PostgreSQL's implementation that has been modifed in a few ways:
+For purposes of comparison, in addition to the algorithms of this library, we include an "algorithm" called `noop`, which immediately returns without doing anything, and `postgres`. The implementation of Levenshtein edit distance in PostgreSQL is known for being very fast and efficient. It uses a two row banded algorithm (see [Optimizing Edit Distance](OptimizatingEditDistance.md)). The `postgres` algorithm is the code from PostgreSQL's implementation that has been modifed in a few ways:
 
 - It has been modified to fit the test harness.
 - Support for UTF-8 (variable byte length character encoding) has been removed. Thus, only it's "fast path" is being tested.

@@ -2,8 +2,11 @@
 Copyright (C) 2024 Robert Jacobson
 Distributed under the MIT License. See License.txt for details.
 
-`min_edit_dist()` computes the Levenshtein edit distance between two strings when the
-edit distance is less than a given number.
+`min_edit_dist()` computes the Levenshtein edit distance between two strings unless
+that distance will exceed `current_min_distance`, the minimum edit distance
+it has computed in the query so far, in which case it will return
+`current_min_distance + 1`. The `current_min_distance` is initialized to
+`PosInt`.
 
 Syntax:
 
@@ -13,21 +16,22 @@ Syntax:
 `String2`:  A string constant or column to be compared to `String1`.
 `PosInt`:   A positive integer. If the distance between `String1` and
             `String2` is greater than `PosInt`, `min_edit_dist()` will stop its
-            computation at `PosInt` and return `PosInt`. Make `PosInt` as
-            small as you can to improve speed and efficiency. For example,
-            if you put `where min_edit_dist(...) < k` in a `where`-clause, make
-            `PosInt` be `k`.
+            computation at `PosInt` and return `PosInt + 1`. Make `PosInt` as
+            small as you can to improve speed and efficiency.
 
-Returns: Either an integer equal to the edit distance between `String1` and `String2` or `k`,
-whichever is smaller.
+Returns: Either an integer equal to the edit distance between `String1` and `String2`, if that
+distance is at most `current_min_distance`, or `current_min_distance + 1`. Only the smallest distance in the query is guaranteed to be exact, so use
+this function with `ORDER BY ... LIMIT`, not in a `WHERE` filter.
 
 Example Usage:
 
-    select Name, min_edit_dist(Name, "Vladimir Iosifovich Levenshtein", 6) as
-        EditDist from Customers where min_edit_dist(Name, "Vladimir Iosifovich Levenshtein", 6) <= 6;
+    select Name, min_edit_dist(Name, "Vladimir Iosifovich Levenshtein", 6) as EditDist
+         from Customers
+         order by EditDist, Name asc
+         limit 1;
 
-The above will return all rows `(Name, EditDist)` from the `Customers` table
-where `Name` has edit distance within 6 of "Vladimir Iosifovich Levenshtein".
+The above will return the row `(Name, EditDist)` from the `Customers` table whose `Name` is
+closest to "Vladimir Iosifovich Levenshtein", provided its distance is at most 6.
 
 */
 #include "common.h"
@@ -46,7 +50,7 @@ constexpr const char
         MIN_EDIT_DIST_ARG_NUM_ERROR[] = "Wrong number of arguments. min_edit_dist() requires three arguments:\n"
                                     "\t1. A string\n"
                                     "\t2. A string\n"
-                                    "\t3. A maximum distance (0 <= int < ${DAMLEV_MAX_EDIT_DIST}).";
+                                    "\t3. A maximum distance (an integer >= 0; larger values are capped at the maximum supported distance).";
 constexpr const auto MIN_EDIT_DIST_ARG_NUM_ERROR_LEN = std::size(MIN_EDIT_DIST_ARG_NUM_ERROR) + 1;
 constexpr const char MIN_EDIT_DIST_MEM_ERROR[] = "Failed to allocate memory for min_edit_dist"
                                              " function.";
@@ -55,7 +59,7 @@ constexpr const char
         MIN_EDIT_DIST_ARG_TYPE_ERROR[] = "Arguments have wrong type. min_edit_dist() requires three arguments:\n"
                                      "\t1. A string\n"
                                      "\t2. A string\n"
-                                     "\t3. A maximum distance (0 <= int < ${DAMLEV_MAX_EDIT_DIST}).";
+                                     "\t3. A maximum distance (an integer >= 0; larger values are capped at the maximum supported distance).";
 constexpr const auto MIN_EDIT_DIST_ARG_TYPE_ERROR_LEN = std::size(MIN_EDIT_DIST_ARG_TYPE_ERROR) + 1;
 
 

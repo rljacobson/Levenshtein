@@ -44,7 +44,7 @@ constexpr const char
         BOUNDED_EDIT_DIST_T_ARG_NUM_ERROR[] = "Wrong number of arguments. bounded_edit_dist_t() requires three arguments:\n"
                                     "\t1. A string\n"
                                     "\t2. A string\n"
-                                    "\t3. A maximum distance (0 <= int < ${DAMLEV_MAX_EDIT_DIST}).";
+                                    "\t3. A maximum distance (an integer >= 0; larger values are capped at the maximum supported distance).";
 constexpr const auto BOUNDED_EDIT_DIST_T_ARG_NUM_ERROR_LEN = std::size(BOUNDED_EDIT_DIST_T_ARG_NUM_ERROR) + 1;
 constexpr const char BOUNDED_EDIT_DIST_T_MEM_ERROR[] = "Failed to allocate memory for bounded_edit_dist_t"
                                              " function.";
@@ -53,7 +53,7 @@ constexpr const char
         BOUNDED_EDIT_DIST_T_ARG_TYPE_ERROR[] = "Arguments have wrong type. bounded_edit_dist_t() requires three arguments:\n"
                                      "\t1. A string\n"
                                      "\t2. A string\n"
-                                     "\t3. A maximum distance (0 <= int < ${DAMLEV_MAX_EDIT_DIST}).";
+                                     "\t3. A maximum distance (an integer >= 0; larger values are capped at the maximum supported distance).";
 constexpr const auto BOUNDED_EDIT_DIST_T_ARG_TYPE_ERROR_LEN = std::size(BOUNDED_EDIT_DIST_T_ARG_TYPE_ERROR) + 1;
 
 
