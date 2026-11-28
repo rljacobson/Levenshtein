@@ -3,6 +3,8 @@
 [![Linux](https://github.com/rljacobson/Levenshtein/actions/workflows/linux.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/linux.yml)
 [![Windows](https://github.com/rljacobson/Levenshtein/actions/workflows/windows.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/windows.yml)
 [![macOS](https://github.com/rljacobson/Levenshtein/actions/workflows/macos.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/macos.yml)
+[![Latest release](https://img.shields.io/github/v/release/rljacobson/Levenshtein)](https://github.com/rljacobson/Levenshtein/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/rljacobson/Levenshtein)](License.txt)
 
 An extremely fast and efficient implementation of Levenshtein edit distance and Damerau–Levenshtein edit distance for
 MySQL / MariaDB. This UDF is implemented in C++.
