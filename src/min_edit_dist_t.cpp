@@ -269,6 +269,11 @@ long long min_edit_dist_t(UDF_INIT *initid, UDF_ARGS *args, [[maybe_unused]] cha
         std::cout << "   " << start_j << " <= j <= " << end_j << "\n";
 #endif
 
+        // The updates of `previous` in the inner loop lag two columns behind, so the loop ends before
+        // matrix(i-1, end_j-1) is stored. The band can grow by one column for the next row, and the
+        // transposition check in that new column reads exactly this cell, so store it now.
+        previous[end_j-1] = previous_previous_cell;
+
         // See if we can make the band narrower based on the row just computed.
         while(
             // end_j < m && // This should always be true

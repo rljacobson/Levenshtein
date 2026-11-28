@@ -112,6 +112,9 @@ elseif(RETURN_NULL_ON_BUFFER_EXCEEDED)
 endif()
 
 
+# Lets `ctest` find the tests defined in the tests directory.
+enable_testing()
+
 # Add subdirectories
 add_subdirectory(src)
 add_subdirectory(tests)

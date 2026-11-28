@@ -122,6 +122,21 @@ target_link_libraries(oneoff PRIVATE
 )
 
 
+# Tests for the banded algorithms with transpositions. Compares them with a full-matrix reference on
+# every pair of short strings. Needs neither GoogleTest nor Boost.
+add_executable(transposition_tests
+        ${CMAKE_CURRENT_SOURCE_DIR}/transposition_tests.cpp
+        ../src/bounded_edit_dist_t.cpp
+        ../src/min_edit_dist_t.cpp
+        ../src/similarity_t.cpp
+        ../src/min_similarity_t.cpp
+)
+target_compile_definitions(transposition_tests PRIVATE
+        DAMLEV_BUFFER_SIZE=${DAMLEV_BUFFER_SIZE}
+)
+add_test(NAME transposition_tests COMMAND transposition_tests)
+
+
 # Discover and add GoogleTest. This is so we don't have to explicitly
 # define all of our tests. We can just add the code and it magically
 # works.
