@@ -63,11 +63,19 @@ void set_error(char *error, const char *message) {
     strncpy(error, message, MYSQL_ERRMSG_SIZE);
 }
 
+/// Windows does not export a function from a DLL unless it is marked for export, and MySQL looks the UDF functions up
+/// by name. Without this, `CREATE FUNCTION` fails with "Can't find symbol ... in library".
+#ifdef _WIN32
+#define DAMLEV_EXPORT __declspec(dllexport)
+#else
+#define DAMLEV_EXPORT
+#endif
+
 #define UDF_SIGNATURES_TYPE(algorithm, type) \
     extern "C" { \
-        [[maybe_unused]] int MACRO_CONCAT(algorithm, _init)(UDF_INIT *initid, UDF_ARGS *args, char *message); \
-        [[maybe_unused]] type algorithm(UDF_INIT *initid, UDF_ARGS *args, char *is_null, char *error);        \
-        [[maybe_unused]] void MACRO_CONCAT(algorithm, _deinit)(UDF_INIT *initid);                             \
+        [[maybe_unused]] DAMLEV_EXPORT int MACRO_CONCAT(algorithm, _init)(UDF_INIT *initid, UDF_ARGS *args, char *message); \
+        [[maybe_unused]] DAMLEV_EXPORT type algorithm(UDF_INIT *initid, UDF_ARGS *args, char *is_null, char *error);        \
+        [[maybe_unused]] DAMLEV_EXPORT void MACRO_CONCAT(algorithm, _deinit)(UDF_INIT *initid);                             \
     }
 
 #define UDF_SIGNATURES(algorithm) UDF_SIGNATURES_TYPE(algorithm, long long)
