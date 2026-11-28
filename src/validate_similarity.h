@@ -2,31 +2,31 @@
 
  Code shared by all algorithms that use similarity.
 
+Before including this file, declare `double similarity` and set it to the smallest similarity the
+algorithm accepts (0.0, or the best similarity found so far). This file reads the third argument and
+raises `similarity` to it.
+
+In the row function `error` points to a single byte that MySQL uses as a flag, so nothing here
+writes a message to it. Setting it would also make MySQL return NULL for this row and every later
+row of the query.
 */
 
-    if (args->args[2]){
-        similarity = std::max(
-                        *(reinterpret_cast<double *>(args->args[2])),
-                        similarity
-                    );
-        if (similarity > 1.0 || similarity < 0.0)  {
-            set_error(error, "Similarity must be in the interval (0.0, 1.0).");
+    // A NULL threshold gives a NULL result, as with any SQL function. `_init` sets `maybe_null`.
+    if (args->args[2] == nullptr) {
+        *is_null = 1;
+        return 0;
+    }
+    {
+        const double user_similarity = *(reinterpret_cast<double *>(args->args[2]));
+        // Check the argument itself, before it is combined with `similarity`. Written this way so that
+        // NaN is rejected too.
+        if (!(user_similarity >= 0.0 && user_similarity <= 1.0)) {
             // We can either return 0 or return null if given a bad similarity. This policy is configurable
             // in CMakeLists.txt.
-#ifdef RETURN_ZERO_ON_BAD_MAX
-            return 0;
-#else
+#ifndef RETURN_ZERO_ON_BAD_MAX
             *is_null = 1;
-            return 1;
 #endif
+            return 0;
         }
-    } else {
-        // This case should never happen.
-        set_error(error, "Similarity doesn't exist. This is a bug and should never happen.");
-#ifdef RETURN_ZERO_ON_BAD_MAX
-        return 0;
-#else
-        *is_null = 1;
-        return 1;
-#endif
+        similarity = std::max(user_similarity, similarity);
     }

@@ -84,11 +84,8 @@ int bounded_edit_dist_init(UDF_INIT *initid, UDF_ARGS *args, char *message) {
     //    1. Negative max distance provided
     //    2. Buffer size required is greater than available buffer allocated.
     // The policy for how to handle these cases is selectable in the CMakeLists.txt file.
-#if defined(RETURN_NULL_ON_BAD_MAX) || defined(RETURN_NULL_ON_BUFFER_EXCEEDED)
+    // A NULL third argument also gives a NULL result, so the result can always be NULL.
     initid->maybe_null = 1;
-#else
-    initid->maybe_null = 0;
-#endif
 
     return 0;
 }
@@ -99,7 +96,7 @@ void bounded_edit_dist_deinit(UDF_INIT *initid) {
 }
 
 [[maybe_unused]]
-long long bounded_edit_dist(UDF_INIT *initid, UDF_ARGS *args, [[maybe_unused]] char *is_null, char *error) {
+long long bounded_edit_dist(UDF_INIT *initid, UDF_ARGS *args, [[maybe_unused]] char *is_null, [[maybe_unused]] char *error) {
 #ifdef PRINT_DEBUG
     std::cout << "bounded_edit_dist" << "\n";
 #endif
@@ -110,7 +107,8 @@ long long bounded_edit_dist(UDF_INIT *initid, UDF_ARGS *args, [[maybe_unused]] c
     // Fetch preallocated buffer. The only difference between min_edit_dist and bounded_edit_dist is that min_edit_dist also persists
     // the max and updates it right before the final return statement.
     int *buffer = reinterpret_cast<int *>(initid->ptr);
-    int max = static_cast<int>(std::min(static_cast<int>(*(reinterpret_cast<long long *>(args->args[2]))), DAMLEV_MAX_EDIT_DIST));
+    // validate_max.h lowers this to the third argument.
+    int max = DAMLEV_MAX_EDIT_DIST;
 
     // Validate max distance and update.
     // This code is common to algorithms with limits.

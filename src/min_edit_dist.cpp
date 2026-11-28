@@ -68,7 +68,7 @@ struct MinEditDistPersistant {
 
     MinEditDistPersistant(int max, int *buffer): max(max), buffer(buffer){}
 
-    ~MinEditDistPersistant(){ delete this->buffer; }
+    ~MinEditDistPersistant(){ delete[] this->buffer; }
 };
 
 [[maybe_unused]]
@@ -89,6 +89,12 @@ int min_edit_dist_init(UDF_INIT *initid, UDF_ARGS *args, char *message) {
     MinEditDistPersistant *data = new (std::nothrow) MinEditDistPersistant(DAMLEV_MAX_EDIT_DIST, buffer);
     // If memory allocation failed
     if (!buffer || !data) {
+        // Free whichever allocation succeeded. `data` owns `buffer`.
+        if (data) {
+            delete data;
+        } else {
+            delete[] buffer;
+        }
         strncpy(message, MIN_EDIT_DIST_MEM_ERROR, MIN_EDIT_DIST_MEM_ERROR_LEN);
         return 1;
     }
@@ -98,11 +104,8 @@ int min_edit_dist_init(UDF_INIT *initid, UDF_ARGS *args, char *message) {
     //    1. Negative max distance provided
     //    2. Buffer size required is greater than available buffer allocated.
     // The policy for how to handle these cases is selectable in the CMakeLists.txt file.
-#if defined(RETURN_NULL_ON_BAD_MAX) || defined(RETURN_NULL_ON_BUFFER_EXCEEDED)
+    // A NULL third argument also gives a NULL result, so the result can always be NULL.
     initid->maybe_null = 1;
-#else
-    initid->maybe_null = 0;
-#endif
 
     return 0;
 }
@@ -114,7 +117,7 @@ void min_edit_dist_deinit(UDF_INIT *initid) {
 }
 
 [[maybe_unused]]
-long long min_edit_dist(UDF_INIT *initid, UDF_ARGS *args, [[maybe_unused]] char *is_null, char *error) {
+long long min_edit_dist(UDF_INIT *initid, UDF_ARGS *args, [[maybe_unused]] char *is_null, [[maybe_unused]] char *error) {
 #ifdef PRINT_DEBUG
     std::cout << "min_edit_dist" << "\n";
 #endif
@@ -126,10 +129,8 @@ long long min_edit_dist(UDF_INIT *initid, UDF_ARGS *args, [[maybe_unused]] char 
     MinEditDistPersistant *data = reinterpret_cast<MinEditDistPersistant *>(initid->ptr);
     // This line and the line updating `data->max` right before the final `return` statement are the only differences
     // between min_edit_dist and bounded_edit_dist.
-    int max = std::min(
-            *(reinterpret_cast<long long *>(args->args[2])),
-            static_cast<long long>(data->max)
-    );
+    // validate_max.h lowers this to the third argument.
+    int max = data->max;
     int *buffer = data->buffer;
 
     // Validate max distance and update.

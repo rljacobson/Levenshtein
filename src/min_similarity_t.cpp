@@ -85,7 +85,7 @@ struct MinSimilarityTPersistant {
 
     MinSimilarityTPersistant(double similarity, int *buffer): p(similarity), buffer(buffer){}
 
-    ~MinSimilarityTPersistant(){ delete this->buffer; }
+    ~MinSimilarityTPersistant(){ delete[] this->buffer; }
 };
 
 /// Converts minimum allowed similarity to maximum allowed number of edits for a given string length.
@@ -130,6 +130,12 @@ int min_similarity_t_init(UDF_INIT *initid, UDF_ARGS *args, char *message) {
     MinSimilarityTPersistant *data = new (std::nothrow) MinSimilarityTPersistant(0.0, buffer);
     // If memory allocation failed
     if (!buffer || !data) {
+        // Free whichever allocation succeeded. `data` owns `buffer`.
+        if (data) {
+            delete data;
+        } else {
+            delete[] buffer;
+        }
         strncpy(message, MIN_SIMILARITY_T_MEM_ERROR, MIN_SIMILARITY_T_MEM_ERROR_LEN);
         return 1;
     }
@@ -139,11 +145,8 @@ int min_similarity_t_init(UDF_INIT *initid, UDF_ARGS *args, char *message) {
     //    1. Negative max distance provided
     //    2. Buffer size required is greater than available buffer allocated.
     // The policy for how to handle these cases is selectable in the CMakeLists.txt file.
-#if defined(RETURN_NULL_ON_BAD_MAX) || defined(RETURN_NULL_ON_BUFFER_EXCEEDED)
+    // A NULL third argument also gives a NULL result, so the result can always be NULL.
     initid->maybe_null = 1;
-#else
-    initid->maybe_null = 0;
-#endif
 
     return 0;
 }
@@ -155,7 +158,7 @@ void min_similarity_t_deinit(UDF_INIT *initid) {
 }
 
 [[maybe_unused]]
-double min_similarity_t(UDF_INIT *initid, UDF_ARGS *args, [[maybe_unused]] char *is_null, char *error) {
+double min_similarity_t(UDF_INIT *initid, UDF_ARGS *args, [[maybe_unused]] char *is_null, [[maybe_unused]] char *error) {
 
 #ifdef PRINT_DEBUG
     std::cout << "min_similarity_t" << "\n";
@@ -167,7 +170,7 @@ double min_similarity_t(UDF_INIT *initid, UDF_ARGS *args, [[maybe_unused]] char 
     // Fetch persistent data
     MinSimilarityTPersistant *data = reinterpret_cast<MinSimilarityTPersistant *>(initid->ptr);
 
-    // Retrieve the similarity and compute max.
+    // Retrieve the similarity and compute max. validate_similarity.h raises this to the third argument.
     double similarity = data->p;
 
 #include "validate_similarity.h"
