@@ -46,7 +46,7 @@ The Docker configuration is set up to persist the `build` directory. When you ru
    Run the following command to build and start the Docker container. This command also triggers the building process of the `.so` file:
 
    ```bash
-   docker-compose up --build
+   docker compose up --build
    ```
 
 2. **Monitor the Output**:
@@ -84,10 +84,10 @@ damlev_udf  | [100%] Built target benchmark
 ```
 
 4. **Check the `build` Directory**:
-   After the build is complete, the `.so` file can be found in the `build` directory on your host machine.
+   After the build is complete, the `.so` file can be found at `build/src/libdamlev.so` on your host machine.
 
 #### Notes:
-- The `docker-compose up --build` command both builds the Docker image and starts the container as per the `docker-compose.yml` file.
+- The `docker compose up --build` command both builds the Docker image and starts the container as per the `compose.yaml` file.
 - The build process executes inside the Docker container, but thanks to the configured volume mount, the output `.so` file is accessible on your host machine.
 - Ensure compatibility between the Docker environment and your host machine, especially in terms of architecture (e.g., x86_64, ARM), for the `.so` file to function correctly.
 - If you're not familiar with docker ask your favorite ChatBot

@@ -1,25 +1,21 @@
 # Use Ubuntu 22.04 (Jammy) as the base image
 FROM ubuntu:jammy
 
-# Update the package repository and install essential packages
-RUN apt-get update && apt-get upgrade -y && apt-get install -y \
-    apt-utils \
-    gcc \
-    g++ \
-    git \
-    openssh-server \
-    cmake \
+# Install what is needed to build the library and the tests:
+#   build-essential     gcc, g++ and make
+#   cmake               build system
+#   git                 CMake uses it to fetch GoogleTest for the tests
+#   ca-certificates     lets git fetch over HTTPS
+#   libmysqlclient-dev  mysql.h and mysql_config
+#   gdb                 debugging, e.g. from an IDE that uses this image as its toolchain
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     build-essential \
-    gdb \
-    gdbserver \
-    rsync \
-    vim \
+    cmake \
+    git \
+    ca-certificates \
     libmysqlclient-dev \
-    wget \
+    gdb \
     && rm -rf /var/lib/apt/lists/*
-
-# Verify Git installation
-RUN git --version
 
 # Default command or entry point for the container
 CMD ["bash"]
