@@ -1,8 +1,9 @@
-# Blazingly Fast Damerau–Levenshtein Edit Distance UDF for MySQL
+# Blazingly Fast Damerau–Levenshtein Edit Distance UDF for MySQL and MariaDB
 
 [![Linux](https://github.com/rljacobson/Levenshtein/actions/workflows/linux.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/linux.yml)
 [![Windows](https://github.com/rljacobson/Levenshtein/actions/workflows/windows.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/windows.yml)
 [![macOS](https://github.com/rljacobson/Levenshtein/actions/workflows/macos.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/macos.yml)
+[![MariaDB](https://github.com/rljacobson/Levenshtein/actions/workflows/mariadb.yml/badge.svg?branch=master)](https://github.com/rljacobson/Levenshtein/actions/workflows/mariadb.yml)
 [![Latest release](https://img.shields.io/github/v/release/rljacobson/Levenshtein)](https://github.com/rljacobson/Levenshtein/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/rljacobson/Levenshtein)](License.txt)
 
@@ -45,7 +46,7 @@ What the prebuilt files work with:
 - **Linux:** glibc 2.28 or newer. That is RHEL 8, Oracle Linux 8, Debian 10, Ubuntu 20.04, anything newer, and the official MySQL Docker images.
 - **macOS:** 11 or newer.
 - **Windows:** 64-bit. The Visual C++ runtime does not need to be installed.
-- **Not MariaDB.** The files are not built or checked against it.
+- **MariaDB 10.11 or newer, on Linux.** The same Linux files load into MariaDB. On every change they are loaded into the official MariaDB 10.11, 11.4 and 11.8 Docker images, on x86-64 and ARM64, and every function is called. MariaDB on Windows and macOS is not checked.
 
 Every file is built by the [Release workflow](.github/workflows/release.yml), which also loads the library into MySQL and calls the functions before the release is published.
 
@@ -111,6 +112,7 @@ The library is built and its tests are run on every pull request and on every ch
 | Linux | Ubuntu 22.04 and 24.04, each on x86-64 and ARM64 | GCC 11 and 13 |
 | Windows | Windows Server 2022 and 2025 | Visual Studio 2022 and 2026 |
 | macOS | macOS 15 and 26, on Apple Silicon | Apple Clang |
+| MariaDB | MariaDB 10.11, 11.4 and 11.8 (official Docker images), each on x86-64 and ARM64 | GCC 8 (Oracle Linux 8, as for the release files) |
 
 The badges at the top of this page show the current result for each system.
 

@@ -48,7 +48,7 @@ jobs:
 
           Unpack the file for your platform, copy the library in it to your MySQL plugin directory, and register the functions as described in [Building.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/doc/Building.md#register-the-plugin-with-mysql).
 
-          **MySQL versions.** MySQL 8.0 or newer. The files are not built for MariaDB.
+          **MySQL versions.** MySQL 8.0 or newer. The Linux files also load into MariaDB 10.11 or newer.
 
           **Linux.** The files need glibc 2.28 or newer: RHEL 8, Oracle Linux 8, Debian 10, Ubuntu 20.04, anything newer, and the official MySQL Docker images.
 

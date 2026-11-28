@@ -1,0 +1,94 @@
+# Builds the library the same way the Linux release files are built (Oracle Linux 8, glibc 2.28), loads it into the
+# official MariaDB Docker images, registers every function and checks the results. Runs on every pull request and on
+# every push to master.
+name: MariaDB
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  mariadb:
+    name: MariaDB ${{ matrix.mariadb }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        mariadb: ['10.11', '11.4', '11.8']
+    defaults:
+      run:
+        shell: bash
+    env:
+      MARIADB_IMAGE: mariadb:${{ matrix.mariadb }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      # Same system and packages as the Linux jobs in release.yml, so this checks the file that gets released.
+      - name: Build the library in Oracle Linux 8
+        run: |
+          docker run --rm -v "$PWD":/w -w /w oraclelinux:8.10 bash -c '
+            set -euo pipefail
+            dnf install -y -q --enablerepo=ol8_codeready_builder \
+                gcc-c++ libstdc++-static make cmake git mysql-devel
+            cmake -S . -B build-ol8 -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+            cmake --build build-ol8 --target damlev --parallel
+            cp "$(find build-ol8 -name libdamlev.so | head -n 1)" /w/libdamlev.so'
+          ls -l libdamlev.so
+
+      - name: Start MariaDB with the library in its plugin directory
+        run: |
+          docker run -d --name mariadb -e MARIADB_ROOT_PASSWORD=root \
+              -v "$PWD/libdamlev.so":/usr/lib/mysql/plugin/libdamlev.so:ro "$MARIADB_IMAGE"
+          for i in $(seq 1 60); do
+            if docker exec mariadb mariadb -uroot -proot -e 'SELECT 1' >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          docker exec mariadb mariadb -uroot -proot -N -e 'SELECT VERSION()'
+
+      - name: Register the functions and check the results
+        run: |
+          sql() { docker exec -i mariadb mariadb -uroot -proot -N -B "$@"; }
+          sql <<'SQL'
+          CREATE FUNCTION edit_dist RETURNS INTEGER SONAME 'libdamlev.so';
+          CREATE FUNCTION edit_dist_t RETURNS INTEGER SONAME 'libdamlev.so';
+          CREATE FUNCTION bounded_edit_dist RETURNS INTEGER SONAME 'libdamlev.so';
+          CREATE FUNCTION bounded_edit_dist_t RETURNS INTEGER SONAME 'libdamlev.so';
+          CREATE FUNCTION min_edit_dist RETURNS INTEGER SONAME 'libdamlev.so';
+          CREATE FUNCTION min_edit_dist_t RETURNS INTEGER SONAME 'libdamlev.so';
+          CREATE FUNCTION similarity_t RETURNS REAL SONAME 'libdamlev.so';
+          CREATE FUNCTION min_similarity_t RETURNS REAL SONAME 'libdamlev.so';
+          CREATE DATABASE t;
+          CREATE TABLE t.w (id INT PRIMARY KEY, name VARCHAR(50));
+          INSERT INTO t.w VALUES (1,'levenshtein'),(2,'levenstein'),(3,'lewenstein'),(4,'frankenstein'),(5,'einstein');
+          SQL
+
+          check() {
+            local got
+            got="$(sql -e "$1")"
+            if [ "$got" != "$2" ]; then
+              echo "FAIL: $1"; echo "  expected: $2"; echo "  got:      $got"; exit 1
+            fi
+            echo "ok: $1 -> $got"
+          }
+
+          check "SELECT edit_dist('kitten','sitting')" "3"
+          check "SELECT edit_dist_t('abcdefg','abcdegf')" "1"
+          check "SELECT bounded_edit_dist('kitten','sitting',2)" "3"
+          check "SELECT bounded_edit_dist_t('abcdefg','abcdegf',1)" "1"
+          check "SELECT min_edit_dist('kitten','sitting',5)" "3"
+          check "SELECT min_edit_dist_t('abcdefg','abcdegf',5)" "1"
+          check "SELECT similarity_t('abcd','abdc',0.5)" "0.75"
+          check "SELECT min_similarity_t('abcd','abdc',0.5)" "0.75"
+          check "SELECT GROUP_CONCAT(edit_dist_t(name,'levenshtein') ORDER BY id) FROM t.w" "0,1,2,6,4"
+          check "SELECT GROUP_CONCAT(bounded_edit_dist_t(name,'levenshtein',2) ORDER BY id) FROM t.w" "0,1,2,3,3"
+          check "SELECT name FROM t.w ORDER BY min_edit_dist_t(name,'levenstein',6), name LIMIT 1" "levenstein"
+
+      - name: Show the MariaDB log
+        if: always()
+        run: docker logs mariadb 2>&1 | tail -n 50 || true
