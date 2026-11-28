@@ -46,3 +46,47 @@ jobs:
 
       - name: Run the tests
         run: ctest --test-dir build -C Release -R '_tests$' --output-on-failure --no-tests=error
+
+      # The GoogleTest suite in tests/comparetests.cpp. It is run directly, not through ctest, because
+      # its test discovery also registers a line of the metrics table it prints as a test.
+      - name: Build the GoogleTest suite
+        run: cmake --build build --config Release --target unittest --parallel
+
+      - name: Run the GoogleTest suite
+        run: build/tests/unittest
+
+  # Builds the library and the tests with AddressSanitizer and UndefinedBehaviorSanitizer, and runs the tests.
+  sanitizers:
+    name: ASan and UBSan
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    env:
+      SAN: -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all
+      UBSAN_OPTIONS: print_stacktrace=1
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake g++ make git libmysqlclient-dev
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+              "-DCMAKE_CXX_FLAGS=$SAN" "-DCMAKE_EXE_LINKER_FLAGS=$SAN" "-DCMAKE_SHARED_LINKER_FLAGS=$SAN"
+
+      - name: Build the library
+        run: cmake --build build --target damlev --parallel
+
+      - name: Build the tests
+        run: |
+          for source in tests/*_tests.cpp; do
+            cmake --build build --target "$(basename "$source" .cpp)" --parallel
+          done
+
+      - name: Run the tests
+        run: ctest --test-dir build -R '_tests$' --output-on-failure --no-tests=error
