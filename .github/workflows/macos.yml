@@ -1,0 +1,46 @@
+# Builds the library and runs the tests on macOS (Apple Silicon), on every pull request and on every push to master.
+name: macOS
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Install dependencies
+        run: brew install mysql
+
+      # GoogleTest 1.12.1 declares a minimum CMake version that CMake 4 no longer accepts by default.
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+
+      - name: Build the library
+        run: cmake --build build --config Release --target damlev --parallel
+
+      # Every tests/NAME_tests.cpp is expected to have a CMake target and a CTest test, both called
+      # NAME_tests, that exits with a nonzero status when a check fails.
+      - name: Build the tests
+        run: |
+          for source in tests/*_tests.cpp; do
+            cmake --build build --config Release --target "$(basename "$source" .cpp)" --parallel
+          done
+
+      - name: Run the tests
+        run: ctest --test-dir build -C Release -R '_tests$' --output-on-failure --no-tests=error
