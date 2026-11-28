@@ -20,8 +20,6 @@ There are two ways to use this file.
 #include <string>
 #include <vector>
 #include <algorithm>
-#include <boost/interprocess/mapped_region.hpp>
-#include <boost/interprocess/file_mapping.hpp>
 #include <sstream>
 
 #include "edit_operations.hpp"
@@ -114,21 +112,6 @@ struct TestCase {
 int LOOP = 100000; // Adjust as necessary for testing speed
 std::vector<TestCase> failedTests; // Vector to store failed test cases
 
-std::vector<std::string> readWordsFromMappedFile(const boost::interprocess::mapped_region& region, unsigned maximumWords) {
-    const char* begin = static_cast<const char*>(region.get_address());
-    const char* end = begin + region.get_size();
-    std::string fileContent(begin, end);
-
-    std::istringstream iss(fileContent);
-    std::vector<std::string> words;
-    std::string word;
-    while (iss >> word && words.size() < maximumWords) {
-        words.push_back(word);
-    }
-
-    return words;
-}
-
 // Helper function to check if a value is within a given range.
 ::testing::AssertionResult IsBetweenInclusive(int val, int lower_bound, int upper_bound) {
     if ((val >= lower_bound) && (val <= upper_bound))
@@ -146,45 +129,11 @@ protected:
     Sets up the test fixture by initializing the word list used in the tests.
 
     This function is called before each test in the LevenshteinTest class.
-    It attempts to open a primary file containing words from the path
-    "tests/taxanames". If the primary file cannot be opened, it falls back
-    to a predefined fallback file path specified by WORDS_PATH. Both file
-    accesses are done using Boost's interprocess library to map the file
-    contents into memory for efficient reading.
-
-    If both file openings fail, the test will fail with an error message
-    indicating that the fallback file could not be opened. Upon successful
-    file access, the words are read into the `wordList` vector, limited by
-    the maximum size defined by word_count. This word list is then used
-    in the tests for string manipulation and comparison operations related
-    to the Levenshtein distance algorithm.
+    It fills the `wordList` vector with randomly generated strings. This
+    word list is then used in the tests for string manipulation and
+    comparison operations related to the Levenshtein distance algorithm.
     */
     void SetUp() override {
-        /*
-
-        std::string primaryFilePath = "tests/taxanames";
-        std::string fallbackFilePath = WORDS_PATH;
-        unsigned maximum_size = 200000;
-
-        boost::interprocess::file_mapping text_file;
-        boost::interprocess::mapped_region text_file_buffer;
-
-        try {
-            text_file = boost::interprocess::file_mapping(primaryFilePath.c_str(), boost::interprocess::read_only);
-            text_file_buffer = boost::interprocess::mapped_region(text_file, boost::interprocess::read_only);
-            std::cout << "Using words from " << primaryFilePath << std::endl;
-        } catch (const boost::interprocess::interprocess_exception&) {
-            try {
-                text_file = boost::interprocess::file_mapping(fallbackFilePath.c_str(), boost::interprocess::read_only);
-                text_file_buffer = boost::interprocess::mapped_region(text_file, boost::interprocess::read_only);
-                std::cout << "Using words from " << fallbackFilePath << std::endl;
-            } catch (const boost::interprocess::interprocess_exception&) {
-                FAIL() << "Could not open fallback file " << fallbackFilePath;
-            }
-        }
-        wordList = readWordsFromMappedFile(text_file_buffer, maximum_size);
-        */
-
         int word_count = 200000;
         int word_length = 20;
         wordList.reserve(word_count);

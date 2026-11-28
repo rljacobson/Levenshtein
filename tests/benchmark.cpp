@@ -3,10 +3,7 @@
 #include <string>
 #include <vector>
 #include <fstream>
-#include <boost/interprocess/file_mapping.hpp>
-#include <boost/interprocess/mapped_region.hpp>
 #include <sstream>
-#include <boost/range/iterator_range_core.hpp>
 #include <iomanip> // For output formatting
 #include <chrono>  // For precise timing
 #include <cctype>  // For character classification
@@ -135,26 +132,20 @@ generate_word_list_from_file(int max_total_words, std::string &primaryFilePath) 
     // std::string primaryFilePath = "taxonomic_names.csv";  // Primary file path
     std::string fallbackFilePath = WORDS_PATH;//"words.txt";        // Default fallback file path
 
-    boost::interprocess::file_mapping text_file;
-    std::string_view openedFilePath;
+    std::ifstream text_file(primaryFilePath);
+    std::string_view openedFilePath = primaryFilePath;
 
-    // Attempt to open the primary file
-    try {
-        text_file = boost::interprocess::file_mapping(primaryFilePath.c_str(), boost::interprocess::read_only);
-        openedFilePath = primaryFilePath;
-    } catch (const boost::interprocess::interprocess_exception &ePrimary) {
-        try {
-            text_file = boost::interprocess::file_mapping(fallbackFilePath.c_str(), boost::interprocess::read_only);
-            openedFilePath = fallbackFilePath;
-        } catch (const boost::interprocess::interprocess_exception &eFallback) {
+    // Fall back to the default word list if the primary file cannot be opened
+    if (!text_file) {
+        text_file.clear();
+        text_file.open(fallbackFilePath);
+        openedFilePath = fallbackFilePath;
+        if (!text_file) {
             std::cerr << "Could not open fallback file " << fallbackFilePath << '.' << std::endl;
             // Empty list indicates error state
             return {};
         }
     }
-
-    // Create a mapped region for the file
-    boost::interprocess::mapped_region text_file_buffer(text_file, boost::interprocess::read_only);
 
     std::cout << "Opened file: " << openedFilePath << "." << std::endl;
 
@@ -163,10 +154,8 @@ generate_word_list_from_file(int max_total_words, std::string &primaryFilePath) 
     words.reserve(max_total_words); // Reserve space to avoid frequent reallocations
 
     // Load words
-    std::istringstream iss(
-            std::string(static_cast<const char *>(text_file_buffer.get_address()), text_file_buffer.get_size()));
     std::string line;
-    for (int word_count=0; word_count < max_total_words && std::getline(iss, line); word_count++) {
+    for (int word_count=0; word_count < max_total_words && std::getline(text_file, line); word_count++) {
         // std::string_view trimmed_word = trim(line); // Remove leading and trailing whitespace
         // std::string word = remove_internal_control_chars(trimmed_word); // Remove internal control characters
 

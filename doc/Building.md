@@ -64,7 +64,6 @@ damlev_udf  | -- Using C++ standard: 17
 damlev_udf  | -- Plugin dir: set(MYSQL_PLUGIN_DIR /usr/local/mysql/lib/plugin)
 damlev_udf  | -- Include dir: -I/usr/include/mysql
 damlev_udf  | -- C_FLAGS:  -Ofast -Wall -pedantic -Wextra -I/usr/include/mysql
-damlev_udf  | -- Boost version: 1.65.1
 damlev_udf  | -- Configuring done
 damlev_udf  | -- Generating done
 damlev_udf  | -- Build files have been written to: /code/build
