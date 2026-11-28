@@ -23,12 +23,18 @@ You can configure the following options within the `CMakeLists.txt` file.
 | Option | Description                                                                                                                | Values (Default) |
 |:-----:|:---------------------------------------------------------------------------------------------------------------------------|:-----|
 | `BUFFER_SIZE` | Size of allocated buffer. This effectively limits the size of the strings you are able to compare. (See note below.)       | unsigned long long number of bytes (`4096ull`, which is 4KB) |
-| Insufficient Buffer Size Policy | UNIMPLEMENTED. Policy for handling strings that require a buffer size greater than the allocated buffer. (See note below.) | `TRUNCATE_ON_BUFFER_EXCEEDED` (default)<br>`RETURN_ZERO_ON_BUFFER_EXCEEDED`<br>`RETURN_NULL_ON_BUFFER_EXCEEDED` |
+| Insufficient Buffer Size Policy | Policy for handling strings that require a buffer size greater than the allocated buffer. (See note below.)                | `TRUNCATE_ON_BUFFER_EXCEEDED` (default)<br>`RETURN_ZERO_ON_BUFFER_EXCEEDED`<br>`RETURN_NULL_ON_BUFFER_EXCEEDED` |
 | Bad Max Policy | The behavior if the user provides a negative maximum edit distance.                                                        | `RETURN_ZERO_ON_BAD_MAX` (default)<br>`RETURN_NULL_ON_BAD_MAX` |
 
 *Notes on buffer size.*
 
 For a single-row buffer, the size of the buffer required is just the size of the shortest string plus 1. There is a hard max set at ~16KB. This is the wrong tool for the job if you are using it for strings that large.
+
+The algorithms that count transpositions (the `_t` functions) keep two rows, so they can hold strings of up to half the buffer size minus one (2047 characters by default); the others can hold strings of up to the buffer size minus one. A longer string is handled according to the Insufficient Buffer Size Policy:
+
+- `TRUNCATE_ON_BUFFER_EXCEEDED`: both strings are cut to the longest length that fits, and the result is for those prefixes.
+- `RETURN_ZERO_ON_BUFFER_EXCEEDED`: the function returns 0. Note that for the edit distance functions 0 means the strings are identical.
+- `RETURN_NULL_ON_BUFFER_EXCEEDED`: the function returns `NULL`.
 
 ### Building from Docker
 
