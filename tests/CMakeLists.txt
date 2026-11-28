@@ -21,7 +21,8 @@ FetchContent_MakeAvailable(googletest)
 set(ALGORITHM "edit_dist_t_2d")
 
 set(WORDS_PATH "/usr/share/dict/words" CACHE STRING "Path to the word list file.")
-set(DAMLEV_BUFFER_SIZE 4096 CACHE STRING "Buffer size for the algorithm.")
+# The same buffer size as the library (BUFFER_SIZE in the top-level CMakeLists.txt).
+set(DAMLEV_BUFFER_SIZE ${BUFFER_SIZE})
 
 # ===============================
 # Executable Definitions

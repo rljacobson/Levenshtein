@@ -18,13 +18,13 @@ This is probably the easiest and fastest way to get going. Get pre-built binarie
 
 ### Configuration
 
-You can configure the following options within the `CMakeLists.txt` file.
+You can set the following options on the CMake command line, for example `cmake -DBUFFER_SIZE=8192 -DBAD_MAX_POLICY=RETURN_NULL_ON_BAD_MAX ..`.
 
 | Option | Description                                                                                                                | Values (Default) |
 |:-----:|:---------------------------------------------------------------------------------------------------------------------------|:-----|
 | `BUFFER_SIZE` | Size of allocated buffer. This effectively limits the size of the strings you are able to compare. (See note below.)       | unsigned long long number of bytes (`4096ull`, which is 4KB) |
-| Insufficient Buffer Size Policy | Policy for handling strings that require a buffer size greater than the allocated buffer. (See note below.)                | `TRUNCATE_ON_BUFFER_EXCEEDED` (default)<br>`RETURN_ZERO_ON_BUFFER_EXCEEDED`<br>`RETURN_NULL_ON_BUFFER_EXCEEDED` |
-| Bad Max Policy | The behavior if the user provides a negative maximum edit distance.                                                        | `RETURN_ZERO_ON_BAD_MAX` (default)<br>`RETURN_NULL_ON_BAD_MAX` |
+| `BUFFER_EXCEEDED_POLICY` | Policy for handling strings that require a buffer size greater than the allocated buffer. (See note below.)                | `TRUNCATE_ON_BUFFER_EXCEEDED` (default)<br>`RETURN_ZERO_ON_BUFFER_EXCEEDED`<br>`RETURN_NULL_ON_BUFFER_EXCEEDED` |
+| `BAD_MAX_POLICY` | The behavior if the user provides a negative maximum edit distance.                                                        | `RETURN_ZERO_ON_BAD_MAX` (default)<br>`RETURN_NULL_ON_BAD_MAX` |
 
 *Notes on buffer size.*
 
