@@ -45,7 +45,11 @@ jobs:
 
           Unpack the file for your platform, copy the library in it to your MySQL plugin directory, and register the functions as described in [Building.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/doc/Building.md#register-the-plugin-with-mysql).
 
-          The Linux files need glibc 2.28 or newer. That covers RHEL 8, Oracle Linux 8, Debian 10, Ubuntu 20.04 and anything newer, including the official MySQL Docker images.
+          **MySQL versions.** MySQL 8.0 or newer. The files are not built for MariaDB.
+
+          **Linux.** The files need glibc 2.28 or newer: RHEL 8, Oracle Linux 8, Debian 10, Ubuntu 20.04, anything newer, and the official MySQL Docker images.
+
+          If your system is not covered, [build the library on it](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/doc/Building.md#building-from-source). That takes a few minutes and gives you a library that matches your MySQL exactly.
 
           Each archive has a \`BUILD-INFO.txt\` that says which compiler built it and which MySQL version it was built against and loaded into as a check. Each file has a \`.sha256\` checksum next to it.
           EOF
@@ -84,9 +88,14 @@ jobs:
       - name: Install the compiler and MySQL (Linux)
         if: runner.os == 'Linux'
         run: |
-          dnf install -y -q gcc-c++ libstdc++-static make cmake git tar gzip binutils mysql-devel mysql-server
-          # Oracle Linux keeps mysqld outside the PATH.
-          ln -s /usr/libexec/mysqld /usr/bin/mysqld
+          # libstdc++-static is in the CodeReady Builder repository.
+          dnf install -y -q --enablerepo=ol8_codeready_builder \
+              gcc-c++ libstdc++-static make cmake git tar gzip binutils mysql-devel mysql-server
+          # Oracle Linux keeps mysqld outside the PATH, and gives the file a capability that stops it
+          # from starting in a container. Replacing the file with a copy of itself drops the capability.
+          cp /usr/libexec/mysqld /tmp/mysqld
+          mv -f /tmp/mysqld /usr/libexec/mysqld
+          ln -sf /usr/libexec/mysqld /usr/bin/mysqld
           echo "MYSQL_BIN=" >> "$GITHUB_ENV"
           # The container runs as root, and mysqld refuses to do that unless told to.
           echo "MYSQLD_USER=--user=root" >> "$GITHUB_ENV"
