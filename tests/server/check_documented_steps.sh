@@ -245,6 +245,16 @@ check "#42 an empty string respects the limit" \
     "SELECT bounded_edit_dist('','abcdef',2), bounded_edit_dist_t('','abcdef',2), min_edit_dist('','abcdef',2), min_edit_dist_t('','abcdef',2)" \
     "$(printf '3\t3\t3\t3')"
 check "#42 an empty string without a limit" "SELECT edit_dist('','abc'), edit_dist_t('abc','')" "$(printf '3\t3')"
+# An empty string's distance within the limit is exact, so it lowers the running minimum of the min_ functions. The
+# rows are read in primary key order, so the empty string comes first: 'uvwxyz' (distance 6) then gets the running
+# minimum + 1, 5. It used to get its own distance, 6.
+sql damlev_docs <<'SQL'
+CREATE TABLE after_empty (id INT PRIMARY KEY, w VARCHAR(20));
+INSERT INTO after_empty VALUES (1,''), (2,'uvwxyz');
+SQL
+check "an empty string lowers the running minimum of the min_ functions" \
+    "SELECT id, min_edit_dist(w,'abcd',5), min_edit_dist_t(w,'abcd',5) FROM damlev_docs.after_empty ORDER BY id" \
+    "$(printf '1\t4\t4\n2\t5\t5')"
 
 # #43: postgres() was compiled into the library by accident.
 if sql -e "CREATE FUNCTION postgres RETURNS INTEGER SONAME '$lib'" >/dev/null 2>&1; then
