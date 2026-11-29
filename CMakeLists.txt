@@ -22,12 +22,16 @@ add_definitions("-DHAVE_DLOPEN")
 # The options below can be set on the command line, for example
 #     cmake -DBUFFER_SIZE=8192 -DBAD_MAX_POLICY=RETURN_NULL_ON_BAD_MAX ..
 
-# The buffer size in bytes. Smaller is generally not faster. Make this twice your
-# largest string. There is a hard max set at ~16KB. This is the wrong tool for the
-# job if you are using it for strings that large.
-set(BUFFER_SIZE 4096 CACHE STRING "Buffer size in bytes. Limits the length of the strings that can be compared.")
+# The size of the work buffer, as a number of ints (4 bytes each), not bytes. It limits the length of
+# the strings that can be compared: for a longest string of m bytes, edit_dist, bounded_edit_dist and
+# min_edit_dist need m+1 ints, and the functions that count transpositions (the _t functions,
+# including the similarity functions) need 2(m+1). Longer strings are handled by
+# BUFFER_EXCEEDED_POLICY. Values above 16384 (64 KB) are treated as 16384; the smallest is 2.
+# Smaller is generally not faster. This is the wrong tool for the job if you are using it for
+# strings that large.
+set(BUFFER_SIZE 4096 CACHE STRING "Buffer size as a number of ints (not bytes). Limits the length of the strings that can be compared.")
 if(NOT BUFFER_SIZE MATCHES "^[1-9][0-9]*$")
-    message(FATAL_ERROR "BUFFER_SIZE must be a positive whole number of bytes, not '${BUFFER_SIZE}'.")
+    message(FATAL_ERROR "BUFFER_SIZE must be a positive whole number of ints, not '${BUFFER_SIZE}'.")
 endif()
 
 # The policy for handling a negative max edit distance.
