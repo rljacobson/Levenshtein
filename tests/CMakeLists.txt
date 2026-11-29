@@ -178,6 +178,19 @@ target_compile_definitions(transposition_tests PRIVATE
 )
 add_test(NAME transposition_tests COMMAND transposition_tests)
 
+# Tests the min_ functions with a different limit or threshold on each row of a query. Compares them with a
+# full-matrix reference. Needs neither GoogleTest nor Boost.
+add_executable(per_row_limit_tests
+        ${CMAKE_CURRENT_SOURCE_DIR}/per_row_limit_tests.cpp
+        ../src/min_edit_dist.cpp
+        ../src/min_edit_dist_t.cpp
+        ../src/min_similarity_t.cpp
+)
+target_compile_definitions(per_row_limit_tests PRIVATE
+        DAMLEV_BUFFER_SIZE=${DAMLEV_BUFFER_SIZE}
+)
+add_test(NAME per_row_limit_tests COMMAND per_row_limit_tests)
+
 
 # Discover and add GoogleTest. This is so we don't have to explicitly
 # define all of our tests. We can just add the code and it magically

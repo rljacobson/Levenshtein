@@ -33,6 +33,12 @@ Example Usage:
 The above will return the row `(Name, EditDist)` from the `Customers` table whose `Name` is
 closest to "Vladimir Iosifovich Levenshtein", provided its distance is at most 6.
 
+`PosInt` can be different on each row. Only a distance that is returned exactly, being at most both the row's
+own `PosInt` and `current_min_distance`, lowers `current_min_distance`. A row farther away than its own `PosInt`
+returns only a number above that limit (or above `current_min_distance`, if that is smaller), not its distance, so
+with a different `PosInt` on each row the results are right for each row but are not a ranking of all the rows.
+See doc/Usage.md.
+
 */
 #include "common.h"
 
@@ -277,7 +283,10 @@ long long min_edit_dist(UDF_INIT *initid, UDF_ARGS *args, [[maybe_unused]] char 
 
     // This line and the line fetching `data->max` at the top of the function are the only differences
     // between min_edit_dist and bounded_edit_dist.
-    data->max = std::min(current_cell, static_cast<int>(max));
+    // Only a result within this row's limit is a distance, as in min_edit_dist_t. Here a row farther away than
+    // its limit has already returned max + 1 when its band became empty, so this check does not change any
+    // result; it states the rule here instead of relying on that.
+    if (current_cell <= max) data->max = current_cell;
 
     // Return the final Levenshtein distance
 #ifdef CAPTURE_METRICS

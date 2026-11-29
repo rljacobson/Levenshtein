@@ -43,6 +43,12 @@ and the first row(s) will have `EditDist` equal to the edit distance between
 `Name` and "Vladimir Iosifovich Levenshtein" or 6, whichever is smaller. All
 other rows will have `EditDist` equal to some other unspecified larger number.
 
+`PosInt` can be different on each row. Only a distance that is returned exactly, being at most both the row's
+own `PosInt` and `current_min_distance`, lowers `current_min_distance`. A row farther away than its own `PosInt`
+returns only a number above that limit (or above `current_min_distance`, if that is smaller), not its distance, so
+with a different `PosInt` on each row the results are right for each row but are not a ranking of all the rows.
+See doc/Usage.md.
+
 */
 #include "common.h"
 
@@ -314,7 +320,9 @@ long long min_edit_dist_t(UDF_INIT *initid, UDF_ARGS *args, [[maybe_unused]] cha
 
     // This line and the line fetching `data->max` at the top of the function are the only differences
     // between min_edit_dist_t and bounded_edit_dist_t.
-    data->max = std::min(current_cell, static_cast<int>(max));
+    // Only a result within this row's limit is a distance; current_cell = max + 1 is not, and would store
+    // this row's own limit as the running minimum when the limit differs from row to row.
+    if (current_cell <= max) data->max = current_cell;
 
     // Return the final Damerau-Levenshtein distance
 #ifdef CAPTURE_METRICS
