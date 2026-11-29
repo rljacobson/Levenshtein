@@ -29,6 +29,10 @@ set(BUFFER_SIZE 4096 CACHE STRING "Buffer size in bytes. Limits the length of th
 if(NOT BUFFER_SIZE MATCHES "^[1-9][0-9]*$")
     message(FATAL_ERROR "BUFFER_SIZE must be a positive whole number of bytes, not '${BUFFER_SIZE}'.")
 endif()
+# The functions that count transpositions keep two rows of the buffer, so 1 would leave them no room at all.
+if(BUFFER_SIZE LESS 2)
+    message(FATAL_ERROR "BUFFER_SIZE must be at least 2, not ${BUFFER_SIZE}.")
+endif()
 
 # The policy for handling a negative max edit distance.
 set(BAD_MAX_POLICIES RETURN_ZERO_ON_BAD_MAX RETURN_NULL_ON_BAD_MAX)
