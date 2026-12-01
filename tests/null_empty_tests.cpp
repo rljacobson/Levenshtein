@@ -10,7 +10,9 @@ Tests NULL and empty strings for all eight functions:
     give the length of the other string;
   - an empty string compared with a string within the limit gives that string's length (similarity
     0.0);
-  - two empty strings give 0 (similarity 1.0).
+  - two empty strings give 0 (similarity 1.0);
+  - in a query, the distance of an empty string to a string within the limit is exact, so it lowers the
+    running minimum of `min_edit_dist` and `min_edit_dist_t` like any other exact distance.
 
 This file needs neither GoogleTest nor Boost. It exits with a nonzero status if any check fails.
 */
@@ -172,6 +174,55 @@ void check_below(const char *name, Call call, const char *a, const char *b, doub
     check_value(#name, WITH_LIMIT(name, 2), "", "", 0); \
     check_value(#name, WITH_LIMIT(name, 0), "", "", 0);
 
+/// One query, as MySQL runs it: `_init` once, then the row function for each row with limit 5. The first row
+/// has an empty string within the limit, so its distance, 2, is the smallest so far, and a later row that is
+/// farther away must return 2 + 1, not its own distance.
+template<typename Return>
+void check_min_query_after_empty(const char *name, int (*init)(UDF_INIT *, UDF_ARGS *, char *),
+                                 Return (*function)(UDF_INIT *, UDF_ARGS *, char *, char *),
+                                 void (*deinit)(UDF_INIT *)) {
+    struct Row { const char *a; const char *b; double expected; };
+    const Row rows[] = {
+            {"",     "ab",   2}, // exact: the running minimum becomes 2
+            {"abcd", "wxyz", 3}, // distance 4: running minimum + 1
+            {"abcd", "abce", 1}, // closer: exact, and the running minimum becomes 1
+            {"",     "abc",  2}, // distance 3: running minimum + 1
+    };
+
+    UDF_INIT initid{};
+    UDF_ARGS args{};
+    char message[MYSQL_ERRMSG_SIZE + 1] = {0};
+    char error[MYSQL_ERRMSG_SIZE + 1]   = {0};
+    long long     limit      = 5;
+    Item_result   types[3]   = {STRING_RESULT, STRING_RESULT, INT_RESULT};
+    char         *values[3]  = {nullptr, nullptr, reinterpret_cast<char *>(&limit)};
+    unsigned long lengths[3] = {0, 0, sizeof(limit)};
+    args.arg_count = 3;
+    args.arg_type  = types;
+    args.args      = values;
+    args.lengths   = lengths;
+
+    if (init(&initid, &args, message) != 0) {
+        std::printf("init failed: %s\n", message);
+        std::exit(2);
+    }
+    for (const Row &row: rows) {
+        values[0]  = const_cast<char *>(row.a);
+        values[1]  = const_cast<char *>(row.b);
+        lengths[0] = static_cast<unsigned long>(std::string(row.a).size());
+        lengths[1] = static_cast<unsigned long>(std::string(row.b).size());
+        char is_null = 0;
+        const Result got = {static_cast<double>(function(&initid, &args, &is_null, error)), is_null != 0, true};
+        checks++;
+        if (got.is_null || got.value != row.expected) {
+            char what[64];
+            std::snprintf(what, sizeof what, "in a query with limit 5 should be %g", row.expected);
+            fail(name, row.a, row.b, what, got);
+        }
+    }
+    deinit(&initid);
+}
+
 /// The similarity functions. An empty string has similarity 0.0 to a nonempty one, 1.0 to another.
 #define TEST_SIMILARITY(name) \
     check_null(#name, WITH_THRESHOLD(name, 0.5), false); \
@@ -192,6 +243,8 @@ int main() {
     TEST_BOUNDED(min_edit_dist_t)
     TEST_SIMILARITY(similarity_t)
     TEST_SIMILARITY(min_similarity_t)
+    check_min_query_after_empty("min_edit_dist", min_edit_dist_init, min_edit_dist, min_edit_dist_deinit);
+    check_min_query_after_empty("min_edit_dist_t", min_edit_dist_t_init, min_edit_dist_t, min_edit_dist_t_deinit);
 
     if (failures > 0) {
         std::printf("%d of %d checks failed.\n", failures, checks);

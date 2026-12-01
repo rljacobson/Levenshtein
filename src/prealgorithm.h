@@ -9,6 +9,9 @@ The early exits below know the answer as a number of edits. An algorithm that re
 else, such as a similarity, defines `PREALGORITHM_RESULT(edits, length)` before including this
 file to convert the number of edits for strings of the given (longest) length to its return type.
 
+An algorithm that keeps a running minimum between rows defines `PREALGORITHM_EXACT_EXIT(distance)` to
+record the exact distance returned when one string is empty.
+
 */
 
 #ifndef PREALGORITHM_RESULT
@@ -118,6 +121,10 @@ file to convert the number of edits for strings of the given (longest) length to
 #ifdef CAPTURE_METRICS
         metrics.exit_length_difference++;
         metrics.total_time += call_timer.elapsed();
+#endif
+#ifdef PREALGORITHM_EXACT_EXIT
+        // The distance m is exact here (and at most max, when the length check above ran).
+        PREALGORITHM_EXACT_EXIT(m);
 #endif
         return PREALGORITHM_RESULT(m, m);
     }
