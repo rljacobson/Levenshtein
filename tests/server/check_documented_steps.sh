@@ -263,6 +263,30 @@ if sql -e "CREATE FUNCTION postgres RETURNS INTEGER SONAME '$lib'" >/dev/null 2>
 fi
 echo "ok: #43 postgres() is not in the library"
 
+# A different limit on each row of a min_ query. A row farther away than its own limit must not lower the running
+# minimum (raise the running maximum) to that limit: 'aba' is within its limit of 4 and the closest so far, so it
+# gets its distance, 2, where min_edit_dist_t used to return 1, and 'abcd' gets its similarity to 'abxy', 0.5, where
+# min_similarity_t used to return 0.75. The rows are read in primary key order. The derived table with a LIMIT is
+# computed once, before the outer query looks at its rows, so each function is called once per row.
+sql damlev_docs <<'SQL'
+CREATE TABLE per_row (id INT PRIMARY KEY, w VARCHAR(20), target VARCHAR(20), k INT, t DOUBLE);
+INSERT INTO per_row VALUES (1,'b','a',0,0), (2,'aba','a',4,0), (3,'abcdefghijklmnopq','abcdefghijklmnopz',0,0.95),
+    (4,'abcd','abxy',0,0.1);
+CREATE TABLE per_row_names (id INT PRIMARY KEY, Name VARCHAR(100), k INT);
+INSERT INTO per_row_names VALUES (1,'Vladimir Levenshtein',1), (2,'Vladmir Iosifovich Lewenstein',6);
+SQL
+check "a row outside its own limit does not lower the running minimum" \
+    "SELECT id, min_edit_dist(w,target,k), min_edit_dist_t(w,target,k) FROM damlev_docs.per_row WHERE id <= 2 ORDER BY id" \
+    "$(printf '1\t1\t1\n2\t2\t2')"
+check "a row below its own threshold does not raise the running maximum" \
+    "SELECT id, IF(s < t, 'below', s) FROM (SELECT id, t, min_similarity_t(w,target,t) AS s FROM damlev_docs.per_row WHERE id >= 3 ORDER BY id LIMIT 2) x ORDER BY id" \
+    "$(printf '3\tbelow\n4\t0.5')"
+# The example in doc/Usage.md: with a different limit on each row the results are not a ranking of all the rows.
+# "Vladimir Levenshtein" (distance 11, limit 1) returns 2 and comes before "Vladmir Iosifovich Lewenstein" (distance 3).
+check "Usage.md: a row farther away than its own limit can sort ahead of a closer row" \
+    "SELECT Name, min_edit_dist(Name,'Vladimir Iosifovich Levenshtein',k) AS d FROM damlev_docs.per_row_names ORDER BY d LIMIT 1" \
+    "$(printf 'Vladimir Levenshtein\t2')"
+
 # Usage.md: sorting by a distance from smallest to largest puts NULL rows first, so a query that wants the closest
 # match from a column that can be NULL needs "where ... is not null". If NULL handling ever changes, so must the docs.
 sql damlev_docs -e "INSERT INTO damlev_docs.words VALUES (4, NULL)"

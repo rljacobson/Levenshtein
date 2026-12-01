@@ -223,6 +223,15 @@ such as `where min_edit_dist(...) <= PosInt` keeps rows that are much farther aw
 `current_min_distance` is kept for the whole query and is not reset for each group of a `GROUP BY`,
 so later groups start from the smallest distance found in earlier groups.
 
+`PosInt` can be different on each row, for example when it comes from a column. A row's result is then its
+distance if that is at most both its own `PosInt` and `current_min_distance`, and only such a distance lowers
+`current_min_distance`; a row that is farther away than its own `PosInt` leaves it as it was. This makes each
+row's result right for that row's limit. It does not make the results a ranking of all the rows: a row that is
+farther away than its own `PosInt` returns a number just above that limit (or above `current_min_distance`, if that
+is smaller), not its distance, so it can sort ahead of a row that is closer but has a larger `PosInt`. For example,
+"Vladimir Levenshtein" (distance 11) with `PosInt` 1 returns 2, and sorts ahead of "Vladmir Iosifovich Lewenstein"
+(distance 3) with `PosInt` 6, which returns 3. To find the closest row of all, give every row the same `PosInt`.
+
 
 ## Minimum Damarau-Levenshtein Edit Distance / "Closest Match":  `min_edit_dist_t(String1, String2, PosInt)`
 
@@ -267,7 +276,8 @@ if no `Name` is within 6. Without the `limit`, the first row(s) are the same, an
 `EditDist` equal to some other unspecified larger number.
 
 As with `min_edit_dist`, use this function with `ORDER BY ... LIMIT`, not in a `WHERE` filter, and note that
-`current_min_distance` is kept for the whole query, across `GROUP BY` groups.
+`current_min_distance` is kept for the whole query, across `GROUP BY` groups, and that a different `PosInt` on each
+row gives each row the right result for its own limit but does not rank all the rows.
 
 
 ## Minimum Damarau-Levenshtein Similarity / "Closest Match": `min_similarity_t(String1, String2, RealNumber)`
@@ -306,7 +316,12 @@ Returns: Either a real number equal to the similarity between `String1` and `Str
 if that similarity is at least `current_max_similarity`, or some
 unspecified number smaller than `current_max_similarity`. As with the other `min_` functions,
 use it with `ORDER BY ... LIMIT`, not in a `WHERE` filter, and note that `current_max_similarity`
-is kept for the whole query, across `GROUP BY` groups.
+is kept for the whole query, across `GROUP BY` groups. `RealNumber` can be different on each row, as `PosInt` can
+for `min_edit_dist`: only a similarity that is at least both the row's own `RealNumber` and
+`current_max_similarity` raises `current_max_similarity`, and a row that is less similar than its own `RealNumber`
+returns some number below that threshold (or below `current_max_similarity`, if that is larger), not its
+similarity, so the results are not a ranking of all the rows.
+To find the most similar row of all, give every row the same `RealNumber`.
 
 Example Usage:
 

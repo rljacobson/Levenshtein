@@ -51,6 +51,12 @@ and the first row(s) will have `Similarity` equal to the similarity between
 `Name` and "Vladimir Iosifovich Levenshtein" or 0.95, whichever is larger. All
 other rows will have `EditDist` equal to some other unspecified smaller number.
 
+`RealNumber` can be different on each row. Only a similarity that is returned exactly, being at least both the
+row's own `RealNumber` and `current_max_similarity`, raises `current_max_similarity`. A row less similar than its
+own `RealNumber` returns only a number below that threshold (or below `current_max_similarity`, if that is larger),
+not its similarity, so with a different `RealNumber` on each row the results are right for each row but are not a
+ranking of all the rows. See doc/Usage.md.
+
 */
 #include "common.h"
 
@@ -369,7 +375,9 @@ double min_similarity_t(UDF_INIT *initid, UDF_ARGS *args, [[maybe_unused]] char 
     // Compute and return the final similarity score
     double result = (1.0-static_cast<double>(current_cell)/static_cast<double>(m));
     result = std::max(0.0, result);
-    data->p = std::max(similarity, result);
+    // Only a result at or above the required similarity is exact; storing the requirement itself would raise
+    // the running maximum to this row's threshold when the threshold differs from row to row.
+    if (result >= similarity) data->p = result;
 #ifdef CAPTURE_METRICS
     metrics.algorithm_time += algorithm_timer.elapsed();
     metrics.total_time += call_timer.elapsed();
