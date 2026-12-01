@@ -22,7 +22,7 @@ You can set the following options on the CMake command line, for example `cmake 
 
 | Option | Description                                                                                                                | Values (Default) |
 |:-----:|:---------------------------------------------------------------------------------------------------------------------------|:-----|
-| `BUFFER_SIZE` | Size of allocated buffer. This effectively limits the size of the strings you are able to compare. (See note below.)       | Number of `int`s, at most 16384 (`4096`, which is 16KB) |
+| `BUFFER_SIZE` | Size of allocated buffer. This effectively limits the size of the strings you are able to compare. (See note below.)       | Number of `int`s, from 2 to 16384 (`4096`, which is 16KB) |
 | `BUFFER_EXCEEDED_POLICY` | Policy for handling strings that require a buffer size greater than the allocated buffer. (See note below.)                | `TRUNCATE_ON_BUFFER_EXCEEDED` (default)<br>`RETURN_ZERO_ON_BUFFER_EXCEEDED`<br>`RETURN_NULL_ON_BUFFER_EXCEEDED` |
 | `BAD_MAX_POLICY` | The behavior if the user provides a negative maximum edit distance.                                                        | `RETURN_ZERO_ON_BAD_MAX` (default)<br>`RETURN_NULL_ON_BAD_MAX` |
 

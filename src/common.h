@@ -52,6 +52,10 @@ Common definitions needed for every algorithm:
 #define DAMLEV_BUFFER_SIZE 4096
 #endif
 constexpr int DAMLEV_MAX_EDIT_DIST = std::max(0, std::min(16384, DAMLEV_BUFFER_SIZE));
+// The functions that count transpositions keep two rows of m+1 ints, so their longest string is
+// DAMLEV_MAX_EDIT_DIST/2 - 1 bytes. Below 2 that is negative, and the length check in prealgorithm.h,
+// which compares as size_t, would let every string through to overflow the buffer.
+static_assert(DAMLEV_MAX_EDIT_DIST >= 2, "DAMLEV_BUFFER_SIZE (BUFFER_SIZE in CMake) must be at least 2");
 
 /// True if `value` is a number in the interval [0.0, 1.0]. The library is built with `-Ofast`, which lets the
 /// compiler assume that NaN and infinity never occur and drop a plain comparison that would reject them, so
