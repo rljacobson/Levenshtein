@@ -32,7 +32,7 @@ The shape of this graph (cutoff=16, edits=10) is typical. It is virtually identi
 
 ![Cutoff 16, actual edits 2](assets/bench_synthetic_cutoff16_edits2.png)
 
-Observe that for small strings (< ~250 characters) the running time of the algorithms is virtually constant. In the figure above, from 30 to 250 characters the time of `postgres` grows by 1%, that of `bounded_edit_dist` by 3% and that of `min_edit_dist` by 7%; `min_edit_dist` is faster still on strings shorter than about 30 characters. With 10 edits instead of 2 (the previous figure) it grows more: by 3%, 6% and 19%.
+Observe that for small strings (< ~250 characters) the running time of the algorithms is virtually constant. This is because almost every comparison is between two unrelated strings: of the 2,000 strings in the haystack, only one is close to a given needle. For an unrelated pair the banded algorithms find that the distance exceeds the cutoff after reading only the first few characters, and stop, however long the strings are. In the figure above, from 30 to 250 characters the time of `postgres` grows by 1%, that of `bounded_edit_dist` by 3% and that of `min_edit_dist` by 7%; `min_edit_dist` is faster still on strings shorter than about 30 characters. With 10 edits instead of 2 (the previous figure) it grows more: by 3%, 6% and 19%.
 
 In these measurements `postgres` takes almost the same time as `bounded_edit_dist`: from 4% less to 5% more, depending on the figure and the point.
 
