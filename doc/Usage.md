@@ -104,6 +104,9 @@ Example Usage:
 The above will return all rows `(Name, EditDist)` from the `Customers` table
 where `Name` has edit distance within 6 of "Vladimir Iosifovich Levenshtein".
 
+On a large table, see [Using an Index](Indexing.md) for a way to skip the rows that are too short or too long to
+match.
+
 
 ## Bounded Damarau-Levenshtein Edit Distance: `bounded_edit_dist_t(String1, String2, PosInt)`
 
@@ -134,6 +137,9 @@ Example Usage:
 
 The above will return all rows `(Name, EditDist)` from the `Customers` table
 where `Name` has edit distance within 6 of "Vladimir Iosifovich Levenshtein".
+
+On a large table, see [Using an Index](Indexing.md) for a way to skip the rows that are too short or too long to
+match.
 
 
 ## Damarau-Levenshtein Similarity: `similarity_t(String1, String2, RealNum)`

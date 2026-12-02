@@ -1,0 +1,85 @@
+share_of_table_pct,full_scan_ms,index_ms,term_bytes,k,term
+0.07,15.03,0.03,30,1,woonasquatcuket river greenway
+0.08,14.48,0.04,29,1,spruce grove mobile hom epark
+0.10,14.55,0.04,28,1,catheirne b hanna landing rd
+0.10,14.56,0.05,30,2,woonasquatcuket river greenway
+0.14,14.49,0.05,29,2,spruce grove mobile hom epark
+0.15,14.66,0.05,27,1,old american schoohlouse rd
+0.15,14.90,0.05,30,3,woonasquatcuket river greenway
+0.20,14.59,0.07,28,2,catheirne b hanna landing rd
+0.22,14.62,0.07,29,3,spruce grove mobile hom epark
+0.22,14.73,0.06,26,1,imnuteman commuter bikeway
+0.28,14.64,0.08,27,2,old american schoohlouse rd
+0.29,14.65,0.08,25,1,cranberry meado wshore rd
+0.32,14.52,0.09,28,3,catheirne b hanna landing rd
+0.37,14.62,0.09,26,2,imnuteman commuter bikeway
+0.40,14.47,0.10,24,1,logan airport termina le
+0.41,14.59,0.10,3,1,obb
+0.42,14.58,0.11,27,3,old american schoohlouse rd
+0.51,14.66,0.12,25,2,cranberry meado wshore rd
+0.57,14.70,0.14,26,3,imnuteman commuter bikeway
+0.60,14.54,0.14,23,1,george d aiekn wilde rd
+0.77,14.84,0.16,4,1,ihll
+0.78,14.52,0.18,24,2,logan airport termina le
+0.78,14.65,0.17,3,2,obb
+0.85,14.74,0.20,25,3,cranberry meado wshore rd
+0.89,14.47,0.19,22,1,governor winthropb lvd
+1.11,14.58,0.24,23,2,george d aiekn wilde rd
+1.22,14.53,0.28,24,3,logan airport termina le
+1.47,14.69,0.29,21,1,hundred acre wodos rd
+1.70,14.55,0.33,5,1,hogna
+1.76,14.58,0.37,22,2,governor winthropb lvd
+1.82,14.58,0.37,4,2,ihll
+1.82,14.70,0.38,3,3,obb
+1.94,14.61,0.43,23,3,george d aiekn wilde rd
+2.40,14.68,0.48,20,1,cardiga nmountain rd
+2.89,14.68,0.59,21,2,hundred acre wodos rd
+3.11,14.67,0.68,22,3,governor winthropb lvd
+3.88,14.67,0.74,19,1,lbackstrap brook rd
+4.59,14.78,0.94,20,2,cardiga nmountain rd
+4.84,14.68,0.92,6,1,boo nl
+4.88,14.87,1.03,21,3,hundred acre wodos rd
+5.24,15.10,1.02,5,2,hogna
+5.26,14.77,1.06,4,3,ihll
+6.08,14.67,1.14,18,1,becontere heath rd
+7.25,14.81,1.42,19,2,lbackstrap brook rd
+7.73,14.98,1.63,20,3,cardiga nmountain rd
+9.39,14.72,1.75,17,1,abbey memorial rd
+11.39,14.90,2.23,18,2,becontere heath rd
+11.76,14.87,2.23,7,1,kain st
+12.10,15.13,2.47,19,3,lbackstrap brook rd
+12.42,14.90,2.43,6,2,boo nl
+12.54,15.11,2.54,5,3,hogna
+14.03,15.09,2.59,16,1,baggy wriknle cv
+17.15,15.12,3.27,17,2,abbey memorial rd
+18.31,15.48,3.80,18,3,becontere heath rd
+19.36,15.03,3.62,15,1,babott brook rd
+22.33,15.24,4.18,8,1,iaken dr
+23.74,15.62,4.82,7,2,kain st
+24.14,15.60,5.01,6,3,boo nl
+24.20,15.28,4.65,16,2,baggy wriknle cv
+25.15,15.23,4.71,14,1,lader berry ln
+26.20,15.76,5.34,17,3,abbey memorial rd
+30.15,15.14,5.56,13,1,aplen hill rd
+32.33,15.30,5.95,9,1,adonisc t
+32.66,15.66,6.37,15,2,babott brook rd
+34.87,15.40,6.43,12,1,ainwsorth rd
+35.78,16.03,7.28,16,3,baggy wriknle cv
+36.80,16.12,7.23,8,2,iaken dr
+37.46,16.62,7.94,7,3,kain st
+37.95,15.42,6.97,11,1,alix dre xd
+38.05,15.48,7.01,10,1,ianslie dr
+41.21,16.09,8.11,14,2,lader berry ln
+46.06,17.20,9.50,15,3,babott brook rd
+48.77,16.24,9.45,9,2,adonisc t
+49.68,16.33,9.55,13,2,aplen hill rd
+50.18,17.36,10.71,8,3,iaken dr
+56.59,16.52,10.87,12,2,ainwsorth rd
+56.85,16.73,11.06,10,2,ianslie dr
+57.19,17.43,12.11,14,3,lader berry ln
+59.90,16.45,11.54,11,2,alix dre xd
+61.33,17.87,12.87,9,3,adonisc t
+67.65,17.82,14.04,13,3,aplen hill rd
+70.63,18.21,14.90,10,3,ianslie dr
+74.71,18.20,15.31,12,3,ainwsorth rd
+75.49,18.22,15.44,11,3,alix dre xd

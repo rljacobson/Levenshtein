@@ -5,6 +5,7 @@
 |                                                                                           |                                                                                                          |
 |:------------------------------------------------------------------------------------------|:---------------------------------------------------------------------------------------------------------|
 | [Detailed Function Usage](Usage.md)                                                       | Detailed documentation for each function with examples                                                   |
+| [Using an Index](Indexing.md)                                                            | How to make searches faster with a length column and an index, with measurements                         |
 | [Common Optimizations For Computing<br>Levenshtein Edit Distance](OptimizatingEditDistance.md) | An article describing a variety of optimizations used in this and other libraries                        |
 | [Building and Installing](Building.md)                                                    | How to compile and install the library on your system                                                    | 
 | [Testing and Benchmarking](Testing.md)                                                    | How to use the testing and benchmarking tools                                                            |
