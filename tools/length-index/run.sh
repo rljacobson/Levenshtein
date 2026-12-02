@@ -17,3 +17,5 @@ trap 'docker rm -f length-index-demo >/dev/null' EXIT
 # The entrypoint starts a temporary server to load the data, then the real one; wait for the real one.
 until docker logs length-index-demo 2>&1 | grep -q "ready for connections.*port: 3306"; do sleep 2; done
 python3 "$here/measure.py"
+# The figures need matplotlib; skip them without it.
+if python3 -c "import matplotlib" 2>/dev/null; then python3 "$here/plot.py"; fi

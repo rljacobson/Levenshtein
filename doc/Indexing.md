@@ -76,8 +76,20 @@ The same window works with `bounded_edit_dist`, which does not count swaps: a sw
 The gain depends on one thing: what share of the table falls inside the length window. A window that holds 1% of
 the rows leaves the function 1% of the work. A window that holds 75% of the rows saves very little.
 
-The table below uses 141,432 distinct road names from the six New England states, taken from the US Census Bureau's
-TIGER/Line files. Most are 8 to 15 bytes long. Each search was run three ways:
+The measurements use 141,432 distinct road names from the six New England states, taken from the US Census
+Bureau's TIGER/Line files. Most are 8 to 15 bytes long:
+
+![Number of road names of each length](assets/length_index_lengths.png)
+
+The next figure shows 84 searches: for every name length from 3 to 30 bytes, a real name with two neighbouring
+letters swapped, searched with `k` = 1, 2 and 3. The full scan takes about the same time whatever the search term.
+With the index, the time falls in step with the share of the table inside the window.
+
+![Search time against the share of the table inside the length window](assets/length_index_time.png)
+
+The numbers behind the figure are in [length_index_time.csv](assets/length_index_time.csv).
+
+The table below looks at ten searches more closely. Each was run three ways:
 
 * **`lower()` per row**: a full scan that calls `lower(Name)` for every row, as in the query at the top of this page.
 * **Stored lower case**: a full scan of the `name_lc` column, without the length window.
@@ -121,5 +133,5 @@ from 5.5 MB to 7.5 MB, and the index is 4.5 MB. Inserts and updates do a little 
 
     tools/length-index/run.sh
 
-downloads the road names, builds a MySQL image with the library from your checkout, loads the table and prints the
-table above. It needs Docker and Python 3. Set `CPUSET=4-7` (or any quiet cores) to pin the build and the server.
+downloads the road names, builds a MySQL image with the library from your checkout, loads the table, prints the
+table above and redraws the two figures. It needs Docker and Python 3, and matplotlib for the figures. Set `CPUSET=4-7` (or any quiet cores) to pin the build and the server.
