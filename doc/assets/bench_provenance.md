@@ -1,0 +1,11 @@
+- Commit: `2ffc866376f0f57fef2aded6263c6ab482e07548`
+- Date: 2026-12-02
+- Compiler: c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+- Build: `CMAKE_BUILD_TYPE=Release`, `benchmark` target compiled with `-DDAMLEV_BUFFER_SIZE=4096 -DEXCLUDE_PREPROCESSING_FROM_NOOP -DRETURN_ZERO_ON_BAD_MAX -DTRUNCATE_ON_BUFFER_EXCEEDED -DUSE_GENERATED_WORDS -Ofast -Wall -pedantic -Wextra -O3 -DNDEBUG -std=gnu++17 -O3 -ffast-math`
+- MySQL headers: 8.0.46
+- CPU: AMD Ryzen 9 9950X 16-Core Processor, pinned to CPUs 13
+- OS: Ubuntu 24.04.4 LTS, kernel 7.0.0-28-generic, in a Docker container
+- Real-world words: `tests/taxanames`, 111065 names; 2,000 sampled at random for each repetition
+- Each point: 2,000 subject strings × 2,000 edited strings = 4,000,000 calls per algorithm
+- Repetitions: 5 per point, each with its own random seed (1 to 5); the figures show the median
+- Time to measure everything: 31 min 48 s
