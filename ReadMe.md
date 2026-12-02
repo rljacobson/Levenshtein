@@ -27,7 +27,7 @@ as an "edit": Damerau–Levenshtein includes the transposition of two characters
 
 The most interesting feature of this library is a variant optimized for finding the closest match to a particular string among a list of strings: `min_edit_dist`. Compare its performance to PostgreSQL's implementation.
 
-| <img src="doc/assets/output8_2.png" alt="Output 8 cutoff 2 edits" style="zoom:33%;" /> | <img src="doc/assets/realdata_ep10.png" alt="RealData edits plus 10" style="zoom:33%;" /> |
+| <img src="doc/assets/bench_synthetic_cutoff8_edits2.png" alt="Cutoff 8, actual edits 2" style="zoom:33%;" /> | <img src="doc/assets/bench_taxanames_cutoff_edits_plus10.png" alt="Scientific names, cutoff = actual edits + 10" style="zoom:33%;" /> |
 | ------------------------------------------------------------ | ------------------------------------------------------------ |
 | `min_edit_dist` performs much faster searching for closest match. | `min_edit_dist`'s benefit increases when cutoff grows larger than  number of edits. |
 
