@@ -15,7 +15,6 @@ from collections import defaultdict
 from pathlib import Path
 
 import matplotlib
-import matplotlib.ticker
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -33,10 +32,10 @@ ORDER = list(STYLE)
 LENGTH = ("word_length", "String length (characters)")
 CUTOFF = ("max_distance", "Cutoff (max_distance)")
 
-# stem: (x column and label, title). The figures named in LOG_SCALE get a logarithmic time axis, because
-# edit_dist is so much slower that on a linear axis the other algorithms are flattened onto the bottom.
-LOG_SCALE = {"synthetic_cutoff6_edits2"}
-
+# stem: (x column and label, title). In the figures named in RIGHT_AXIS, the algorithm given is drawn against
+# its own time axis on the right, because it is so much slower that on a shared axis the other algorithms
+# are flattened onto the bottom.
+RIGHT_AXIS = {"synthetic_cutoff6_edits2": "edit_dist"}
 FIGURES = {
     "synthetic_cutoff6_edits2": (LENGTH, "Generated strings    Cutoff: 6    Actual edits: 2"),
     "synthetic_cutoff8_edits2": (LENGTH, "Generated strings    Cutoff: 8    Actual edits: 2"),
@@ -65,6 +64,8 @@ def plot(assets, stem, xcol, xlabel, title):
     fig, ax = plt.subplots(figsize=(6.4, 4.4), dpi=160)
     fig.patch.set_facecolor("white")
     ax.set_facecolor("white")
+    slow = RIGHT_AXIS.get(stem)
+    right = ax.twinx() if slow else None
     print(f"\n{stem}")
     for name in sorted(times, key=ORDER.index):
         xs = sorted(times[name])
@@ -72,27 +73,35 @@ def plot(assets, stem, xcol, xlabel, title):
         lo = [min(times[name][x]) for x in xs]
         hi = [max(times[name][x]) for x in xs]
         style = STYLE[name]
-        ax.fill_between(xs, lo, hi, color=style["color"], alpha=0.18, linewidth=0)
-        ax.plot(xs, med, label=name, linewidth=2, markersize=4, **style)
+        target = right if name == slow else ax
+        label = f"{name} (right axis)" if name == slow else name
+        target.fill_between(xs, lo, hi, color=style["color"], alpha=0.18, linewidth=0)
+        target.plot(xs, med, label=label, linewidth=2, markersize=4, **style)
         spread = [(h - l) / m for h, l, m in zip(hi, lo, med) if m > 0]
         print(f"  {name:18s} " + " ".join(f"{x}:{m:.3f}" for x, m in zip(xs, med)))
         print(f"  {'':18s} spread (max-min)/median: median {statistics.median(spread):.1%}, worst {max(spread):.1%}")
 
     ax.set_title(title)
     ax.set_xlabel(xlabel)
-    if stem in LOG_SCALE:
-        ax.set_yscale("log")
-        ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
-        ax.set_ylabel(f"Time (s) for {calls:,} comparisons, log scale")
-        ax.grid(True, which="minor", axis="y", color="#f1f1f1", linewidth=0.6)
-    else:
-        ax.set_ylabel(f"Time (s) for {calls:,} comparisons")
-        ax.set_ylim(bottom=0)
+    ax.set_ylabel(f"Time (s) for {calls:,} comparisons")
+    ax.set_ylim(bottom=0)
     ax.grid(True, color="#e6e6e6", linewidth=0.8)
     ax.set_axisbelow(True)
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-    ax.legend(title="Algorithm", frameon=False)
+    ax.spines["top"].set_visible(False)
+    handles, labels = ax.get_legend_handles_labels()
+    if right:
+        colour = STYLE[slow]["color"]
+        ax.set_ylim(top=ax.get_ylim()[1] * 1.9)  # room above the lines for the legend
+        right.set_ylim(bottom=0)
+        right.set_ylabel(f"Time (s), {slow} only", color=colour)
+        right.tick_params(axis="y", colors=colour)
+        right.spines["right"].set_color(colour)
+        right.spines["top"].set_visible(False)
+        more = right.get_legend_handles_labels()
+        handles, labels = more[0] + handles, more[1] + labels
+    else:
+        ax.spines["right"].set_visible(False)
+    ax.legend(handles, labels, title="Algorithm", frameon=False, loc="upper left" if right else "best")
     fig.tight_layout()
     fig.savefig(assets / f"bench_{stem}.png", facecolor="white")
     plt.close(fig)
