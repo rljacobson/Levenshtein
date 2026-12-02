@@ -1,0 +1,13 @@
+CREATE FUNCTION bounded_edit_dist_t RETURNS INTEGER SONAME 'libdamlev.so';
+CREATE FUNCTION bounded_edit_dist RETURNS INTEGER SONAME 'libdamlev.so';
+CREATE DATABASE demo CHARACTER SET utf8mb4;
+USE demo;
+CREATE TABLE streets (
+  id   INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL
+) ENGINE=InnoDB;
+LOAD DATA INFILE '/var/lib/mysql-files/streets.txt' INTO TABLE streets LINES TERMINATED BY '\n' (name);
+ALTER TABLE streets
+  ADD COLUMN len SMALLINT UNSIGNED AS (OCTET_LENGTH(name)) STORED NOT NULL,
+  ADD KEY ix_len_name (len, name);
+ANALYZE TABLE streets;
