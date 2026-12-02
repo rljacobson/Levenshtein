@@ -10,6 +10,7 @@
 #include <cctype>  // For character classification
 #include <cstring> // For memset
 #include <map>     // For storing sample results
+#include <random>  // For std::sample
 
 #include "testharness.hpp"  // Include the test harness for LEV_FUNCTION macros
 #include "benchtime.hpp"
@@ -60,6 +61,9 @@ struct UDF_Function {
 }
 
 
+// The algorithms given with `--algorithms`, in that order. Empty means all of them.
+std::vector<std::string> selected_algorithms;
+
 // Function to initialize the list of UDF_Functions
 std::vector<UDF_Function> get_udf_functions() {
     std::vector<UDF_Function> udf_functions;
@@ -78,6 +82,16 @@ std::vector<UDF_Function> get_udf_functions() {
     INITIALIZE_ALGORITHM_ARGS(postgres, 3)
     // INITIALIZE_ALGORITHM_ARGS(similarity_t, 3)
 
+    // `--algorithms` chooses some of these and the order they run in. Without it, all of the above run.
+    if (!selected_algorithms.empty()) {
+        std::vector<UDF_Function> selected;
+        for (const auto &name : selected_algorithms) {
+            for (const auto &udf : udf_functions) {
+                if (udf.name == name) selected.push_back(udf);
+            }
+        }
+        return selected;
+    }
     return udf_functions;
 }
 
@@ -217,7 +231,10 @@ struct BenchmarkResult {
 
 
 
-int benchmark_on_list(std::vector<std::string> &subject_words, std::vector<std::string> &mangled_words, long long max_distance){
+/// If `csv` is given, also writes one line per algorithm to it: the name, `csv_parameters`, the number of
+/// function calls and the elapsed time in seconds.
+int benchmark_on_list(std::vector<std::string> &subject_words, std::vector<std::string> &mangled_words, long long max_distance,
+                      std::ostream *csv = nullptr, const std::string &csv_parameters = ""){
     std::cout << "Selected " << subject_words.size() << " subject words for testing." << std::endl;
 
     // Get the list of UDF functions
@@ -433,6 +450,14 @@ int benchmark_on_list(std::vector<std::string> &subject_words, std::vector<std::
         std::cout << "=============================================" << std::endl;
     }
 
+    if (csv) {
+        for (const auto &br: results) {
+            *csv << br.name << ',' << csv_parameters << ',' << br.function_calls << ','
+                 << std::setprecision(9) << br.time_elapsed << '\n';
+        }
+        csv->flush();
+    }
+
 #ifdef CAPTURE_METRICS
     print_metrics();
 #endif
@@ -440,7 +465,25 @@ int benchmark_on_list(std::vector<std::string> &subject_words, std::vector<std::
 }
 
 
-int main([[maybe_unused]] int argc, [[maybe_unused]] char *argv[]) {
+const char *usage =
+        "Usage: benchmark [options]\n"
+        "Compares every subject word with every mangled word, once per algorithm, and prints the time taken.\n"
+        "  --subject-words N          number of subject words (default 2000)\n"
+        "  --total-words N            words read from the word file, to sample the subject words from (default 200000)\n"
+        "  --max-distance N           the cutoff given to the algorithms (default 5)\n"
+        "  --max-edits N              edits applied to make each mangled word (default 5)\n"
+        "  --max-edits-lower-bound N  if not -1, apply between N and --max-edits edits (default 1)\n"
+        "  --word-length N            length of generated words (default 40)\n"
+        "  --generated                use generated words\n"
+        "  --words-file PATH          use words from PATH instead\n"
+        "  --seed N                   seed the random number generator (default: from std::random_device)\n"
+        "  --algorithms A,B,...       run only these algorithms, in this order (default: all)\n"
+        "  --csv                      print one CSV line per algorithm on standard output and the rest on standard\n"
+        "                             error. The columns are: algorithm, words (\"generated\" or the file),\n"
+        "                             word_length, max_distance, max_edits, max_edits_lower_bound, subject_words,\n"
+        "                             total_words, seed, function_calls, seconds.\n";
+
+int main(int argc, char *argv[]) {
 #ifdef CAPTURE_METRICS
     initialize_metrics();
 #endif
@@ -455,13 +498,71 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char *argv[]) {
     int word_length             = 40;
     int word_length_lower_bound = -1; // -1 is disabled = all strings have length `word_length`
 
-#ifndef USE_GENERATED_WORDS
-    std::vector<std::string> subject_words =
-            generate_word_list_from_file(max_subject_words, max_total_words);
+#ifdef USE_GENERATED_WORDS
+    bool use_generated_words = true;
 #else
-    std::vector<std::string> subject_words =
-            generate_list_of_random_words(max_subject_words, word_length, word_length_lower_bound);
+    bool use_generated_words = false;
 #endif
+    std::string words_file = WORDS_PATH;
+    std::string seed = "none";
+    bool csv = false;
+
+    for (int i = 1; i < argc; i++) {
+        std::string option = argv[i];
+        if (option == "--generated") { use_generated_words = true; continue; }
+        if (option == "--csv") { csv = true; continue; }
+        if (option == "--help" || option == "-h") { std::cout << usage; return 0; }
+        if (i + 1 >= argc) { std::cerr << "Unknown option or missing value: " << option << '\n' << usage; return 2; }
+        std::string value = argv[++i];
+        try {
+            if      (option == "--subject-words")         max_subject_words     = std::stoi(value);
+            else if (option == "--total-words")           max_total_words       = std::stoi(value);
+            else if (option == "--max-distance")          max_distance          = std::stoll(value);
+            else if (option == "--max-edits")             max_edits             = std::stoi(value);
+            else if (option == "--max-edits-lower-bound") max_edits_lower_bound = std::stoi(value);
+            else if (option == "--word-length")           word_length           = std::stoi(value);
+            else if (option == "--words-file") { words_file = value; use_generated_words = false; }
+            else if (option == "--seed") { gen.seed(static_cast<std::mt19937::result_type>(std::stoul(value))); seed = value; }
+            else if (option == "--algorithms") {
+                std::stringstream names(value);
+                for (std::string name; std::getline(names, name, ',');) selected_algorithms.push_back(name);
+            }
+            else { std::cerr << "Unknown option: " << option << '\n' << usage; return 2; }
+        } catch (const std::exception &) {
+            std::cerr << "Bad value for " << option << ": " << value << '\n';
+            return 2;
+        }
+    }
+
+    // Check the algorithm names now rather than silently running fewer.
+    {
+        std::vector<std::string> requested = selected_algorithms;
+        selected_algorithms.clear();
+        std::vector<UDF_Function> all = get_udf_functions();
+        for (const auto &name : requested) {
+            if (std::none_of(all.begin(), all.end(), [&](const UDF_Function &udf) { return udf.name == name; })) {
+                std::cerr << "Unknown algorithm: " << name << '\n';
+                return 2;
+            }
+        }
+        selected_algorithms = requested;
+    }
+
+    // In CSV mode the CSV lines are the only thing on standard output.
+    std::ostream csv_out(std::cout.rdbuf());
+    if (csv) std::cout.rdbuf(std::cerr.rdbuf());
+
+    std::vector<std::string> subject_words;
+    if (use_generated_words) {
+        subject_words = generate_list_of_random_words(max_subject_words, word_length, word_length_lower_bound);
+    } else {
+        if (!std::ifstream(words_file)) {
+            std::cerr << "Could not open word file " << words_file << '.' << std::endl;
+            return 1;
+        }
+        std::vector<std::string> words = generate_word_list_from_file(max_total_words, words_file);
+        std::sample(words.begin(), words.end(), std::back_inserter(subject_words), max_subject_words, gen);
+    }
     std::vector<std::string> mangled_words =
             mangle_word_list(subject_words, max_edits, max_edits_lower_bound);
 
@@ -471,5 +572,13 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char *argv[]) {
     std::cout << std::right << std::setw(20) << "max_edits: "         << max_edits         << '\n';
     std::cout << std::right << std::setw(20) << "word_length: "       << word_length       << std::endl;
 
-    return benchmark_on_list(subject_words, mangled_words, max_distance);
+    std::stringstream csv_parameters;
+    csv_parameters << (use_generated_words ? std::string("generated") : words_file) << ','
+                   << word_length << ',' << max_distance << ',' << max_edits << ',' << max_edits_lower_bound << ','
+                   << subject_words.size() << ',' << max_total_words << ',' << seed;
+
+    int status = benchmark_on_list(subject_words, mangled_words, max_distance,
+                                   csv ? &csv_out : nullptr, csv_parameters.str());
+    if (csv) std::cout.rdbuf(csv_out.rdbuf());
+    return status;
 }
