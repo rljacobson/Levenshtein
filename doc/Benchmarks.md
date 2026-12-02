@@ -18,6 +18,8 @@ The regular (non banded) algorithm `edit_dist` runs in $O(n^2)$ time, where $n$ 
 
 ![Cutoff 6, actual edits 2, with edit_dist](assets/bench_synthetic_cutoff6_edits2.png)
 
+The time axis of this figure is logarithmic: each gridline is ten times the one below. On a linear axis `edit_dist` would flatten every other line onto the bottom. At 100 characters it takes about 145 times as long as `bounded_edit_dist`.
+
 We therefore remove `edit_dist` in the remaining plots.
 
 ### Advantage of `min_edit_dist` Over `bounded_edit_dist`

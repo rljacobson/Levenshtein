@@ -15,6 +15,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import matplotlib
+import matplotlib.ticker
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -32,7 +33,10 @@ ORDER = list(STYLE)
 LENGTH = ("word_length", "String length (characters)")
 CUTOFF = ("max_distance", "Cutoff (max_distance)")
 
-# stem: (x column and label, title)
+# stem: (x column and label, title). The figures named in LOG_SCALE get a logarithmic time axis, because
+# edit_dist is so much slower that on a linear axis the other algorithms are flattened onto the bottom.
+LOG_SCALE = {"synthetic_cutoff6_edits2"}
+
 FIGURES = {
     "synthetic_cutoff6_edits2": (LENGTH, "Generated strings    Cutoff: 6    Actual edits: 2"),
     "synthetic_cutoff8_edits2": (LENGTH, "Generated strings    Cutoff: 8    Actual edits: 2"),
@@ -76,8 +80,14 @@ def plot(assets, stem, xcol, xlabel, title):
 
     ax.set_title(title)
     ax.set_xlabel(xlabel)
-    ax.set_ylabel(f"Time (s) for {calls:,} comparisons")
-    ax.set_ylim(bottom=0)
+    if stem in LOG_SCALE:
+        ax.set_yscale("log")
+        ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+        ax.set_ylabel(f"Time (s) for {calls:,} comparisons, log scale")
+        ax.grid(True, which="minor", axis="y", color="#f1f1f1", linewidth=0.6)
+    else:
+        ax.set_ylabel(f"Time (s) for {calls:,} comparisons")
+        ax.set_ylim(bottom=0)
     ax.grid(True, color="#e6e6e6", linewidth=0.8)
     ax.set_axisbelow(True)
     for side in ("top", "right"):
