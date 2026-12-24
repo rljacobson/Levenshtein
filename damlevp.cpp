@@ -159,12 +159,12 @@ double damlevp(UDF_INIT *initid, UDF_ARGS *args, UNUSED char *is_null, UNUSED ch
 #ifdef PRINT_DEBUG
         std::cout << subject << " is a prefix of " << query << ", bailing" << std::endl;
 #endif
-        return (size_t)(query.length() - start_offset);
+        return (double)((query.length() - start_offset)/max_string_length);
     } else if (query.length() == start_offset) {
 #ifdef PRINT_DEBUG
         std::cout << query << " is a prefix of " << subject << ", bailing" << std::endl;
 #endif
-        return (size_t)(subject.length() - start_offset);
+        return (double)((subject.length() - start_offset)/max_string_length);
     }
 
     // Skip any common suffix.
@@ -198,7 +198,7 @@ double damlevp(UDF_INIT *initid, UDF_ARGS *args, UNUSED char *is_null, UNUSED ch
 #ifdef PRINT_DEBUG
         std::cout << subject << " is a suffix of " << query << ", bailing" << std::endl;
 #endif
-        return query.length();
+        return (double)(query.length()/max_string_length);
     }
 
 
